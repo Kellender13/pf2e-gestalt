@@ -1,5 +1,11 @@
 # Changes
 
+## 1.0.2 — 2026-12-10
+
+- Extend the manifest and runtime allowlist to PF2e 8.7.2 on Foundry 14.
+- Add mocked startup coverage for 8.7.2; live validation remains pending.
+- Keep Pathmuncher 2.0.1 as the only supported importer version pending review and testing of newer actor-writing behavior.
+
 ## 1.0.1 — 2026-11-17
 
 - Support PF2e 8.7.1 while retaining 8.7.0 compatibility on Foundry 14.

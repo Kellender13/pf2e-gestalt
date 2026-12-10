@@ -1,4 +1,4 @@
-# Validation — 1.0.1
+# Validation — 1.0.2
 
 Reviewed against the exact public PF2e tag `pf2e-8.7.0`, commit `52dfeee703b887237f5e454747bcae45b136f9af`.
 
@@ -10,7 +10,7 @@ Source paths inspected:
 - `src/module/rules/rule-element/choice-set/rule-element.ts`: compendium query wrapper target.
 - `static/templates/actors/character/tabs/character.hbs`: second-class cell anchor.
 
-Checks passed locally:
+Checks passed locally for 1.0.1:
 - 104 behavioral cases: 7 feat-order cases, 10 skill-accounting cases, 10 dual-class/boost cases, 19 Paragon cases, 20 relic cases, and 15 Pathmuncher bridge/processing cases, 3 startup/composed-preparation cases, 7 relic-presentation cases, and 1 read-only relic-render case, and 12 player-permission cases.
 - All local named imports resolve.
 - ESLint passes with no warnings.
@@ -91,3 +91,7 @@ On November 17, 2026, the module owner reported that the module works well and r
 ## 1.0.1 — PF2e 8.7.1
 
 Compared upstream tag pf2e-8.7.0 to pf2e-8.7.1 (397f125aea87e6d6fa36e878c9c07d0e672826cf). Character document changes concern rune attack notes; class/base item documents, choice-set rules and character/item sheet templates used by the module are unchanged. Reviewed actor helper/base changes and physical usage changes. Existing module wrappers and field usage remain applicable. Full mocked init/setup/ready runs on both 8.7.0 and 8.7.1. No live 8.7.1 test world was available; source review and local tests are not an exhaustive runtime certification.
+
+## 1.0.2 — PF2e 8.7.2
+
+Reviewed upstream published release notes, including CSS cascade changes and item alteration changes. Extended the startup regression to 8.7.2. Release CI must pass before packaging; no live Foundry 8.7.2 test was performed. Pathmuncher 2.0.2 and 2.1.0 modify importer actor-writing and choice handling, so the existing 2.0.1-only safety gate remains in place.

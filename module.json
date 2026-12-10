@@ -1,8 +1,8 @@
 {
   "id": "pf2e-gestalt",
   "title": "PF2e Gestalt",
-  "description": "Dual Class, Ancestry Paragon, Skill Paragon, and a Relic Manager for PF2e 8.7.0\u20138.7.1. Includes Creative Spark and Elements of Creation in the relic catalog.",
-  "version": "1.0.1",
+  "description": "Dual Class, Ancestry Paragon, Skill Paragon, and a Relic Manager for PF2e 8.7.0–8.7.2. Includes Creative Spark and Elements of Creation in the relic catalog.",
+  "version": "1.0.2",
   "compatibility": {
     "minimum": "14",
     "maximum": "14"
@@ -12,7 +12,7 @@
       "name": "Chris Marino"
     },
     {
-      "name": "Brianthas / Bryan H \u2014 upstream MIT code",
+      "name": "Brianthas / Bryan H — upstream MIT code",
       "url": "https://github.com/Brianthas/PF2e-Dual-Class"
     }
   ],
@@ -36,7 +36,7 @@
         "type": "system",
         "compatibility": {
           "minimum": "8.7.0",
-          "maximum": "8.7.1"
+          "maximum": "8.7.2"
         }
       }
     ],
@@ -61,7 +61,7 @@
   "readme": "README.md",
   "url": "https://github.com/Kellender13/pf2e-gestalt",
   "manifest": "https://github.com/Kellender13/pf2e-gestalt/releases/latest/download/module.json",
-  "download": "https://github.com/Kellender13/pf2e-gestalt/releases/download/v1.0.1/pf2e-gestalt.zip",
+  "download": "https://github.com/Kellender13/pf2e-gestalt/releases/download/v1.0.2/pf2e-gestalt.zip",
   "bugs": "https://github.com/Kellender13/pf2e-gestalt/issues",
   "changelog": "https://github.com/Kellender13/pf2e-gestalt/blob/main/CHANGELOG.md"
 }

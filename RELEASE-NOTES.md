@@ -1,7 +1,3 @@
-# PF2E Homebrew Rules 1.1.1
+# PF2E Homebrew Rules 1.1.2
 
-Fix native Companion trait persistence on weapons, including Handwraps of Mighty Blows, by extending both validation dictionaries. Add/remove the trait using the normal item trait selector; retire the checkbox UI. Legacy checkbox flags remain effective until an explicit native edit or GM migration (`await game.modules.get('pf2e-gestalt').api.migrateCompanionTraits()`).
-
-## Included from 1.1.0
-
-Optional Advanced Crafting ledger and independent sub-options for research, quality, Inventor, salvage, workshops, additional work, and Homebrew Items and Tools. Critical success halves the proficiency- and time-adjusted crafting price, down to 25% retail. GM-managed projects use native Crafting checks and coin/inventory handling. Generic equipment catalog is imported into World Items on request. Existing ID and manifest retained. Live Foundry validation pending; some effects and resale remain manual. Test in a copied world.
+Reorganizes the native settings form into five groups, with a dedicated Advanced Crafting & Invention section and independently selectable rule switches. Existing world settings, projects and items are preserved. Parent switches gate related sub-features; all new child switches default on for backward compatibility. Includes version 1.1.1 native Companion trait fix and all crafting features. Live UI testing pending.

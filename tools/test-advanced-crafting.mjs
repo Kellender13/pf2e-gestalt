@@ -27,7 +27,7 @@ test('research, slots and salvage cannot return more material value than investe
 });
 test('complete paid project through native roll, persistent hours and coin debit; no double completion',async()=>{
   let state;let balance=100000;let creations=0;
-  globalThis.game={user:{isGM:true},settings:{get:(_id,key)=>['advancedCrafting','craftExtraWork'].includes(key)}};
+  globalThis.game={user:{isGM:true},settings:{get:(_id,key)=>['advancedCrafting','craftExtraWork'].includes(key)?true:undefined}};
   globalThis.foundry={utils:{randomID:()=> 'project1'}};
   const source={type:'equipment',name:'Test',system:{quantity:1,description:{value:'Test'}}};
   globalThis.fromUuid=async()=>({type:'equipment',name:'Test',level:1,system:source.system,price:{value:{gp:1000}},toObject:()=>JSON.parse(JSON.stringify(source))});
@@ -43,4 +43,15 @@ test('complete paid project through native roll, persistent hours and coin debit
   await completeProject(actor,p.id);
   assert.equal(balance,65000);assert.equal(creations,1);assert.equal(state.projects[0].phase,'complete');
   await assert.rejects(completeProject(actor,p.id),/not ready/);
+});
+
+test('pricing, critical discount and time reductions are independently selectable',()=>{
+  assert.equal(craftCost(10000,4,0,false,false),10000);
+  assert.equal(craftCost(10000,4,0,true,false),5000);
+  assert.equal(craftCost(10000,4,1,false,false),9500);
+  assert.equal(craftCost(10000,4,10,true,false),2500);
+  assert.equal(craftHours(4,15,7,true,false,0,{accelerated:false,familiarity:false}),8);
+  assert.equal(craftHours(4,15,7,true,false,0,{familiarity:false}),2);
+  assert.equal(craftHours(4,15,7,true,false,0,{formulaSpeed:false}),1);
+  assert.equal(craftHours(4,15,15,true,false,5,{workshopTime:false}),2);
 });

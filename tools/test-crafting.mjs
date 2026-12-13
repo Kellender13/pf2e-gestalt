@@ -30,7 +30,7 @@ test('free crafts and unrecognized card markup are untouched',()=>{
 test('preCreate modifies only new qualifying messages while the setting is enabled',()=>{
   let handler, enabled=false;
   globalThis.Hooks={on(name,fn){assert.equal(name,'preCreateChatMessage');handler=fn;}};
-  globalThis.game={settings:{get:()=>enabled}};
+  globalThis.game={settings:{get:(_id,key)=>key==='criticalCrafting'&&enabled}};
   setRuntimeReady(true);
   registerCraftingHooks();
   const message={flavor:card,flags:{pf2e:{context:critical}},updateSource(changes){this.flavor=changes.flavor;}};

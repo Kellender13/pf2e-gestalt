@@ -86,3 +86,14 @@
 .gestalt-relic-details input[type="number"] { width: 4rem; }
 .gestalt-relic-details select { max-width: 100%; }
 .gestalt-relic-details fieldset { margin: 0.4rem 0; }
+
+/* Native Configure Settings grouping; keep all form controls in their original form. */
+.gestalt-settings-heading {
+  margin: 1.15rem 0 .5rem;
+  padding: .35rem .6rem;
+  border-bottom: 1px solid var(--color-border-light-2, #888);
+  font-size: 1.05rem;
+  font-weight: 700;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+.gestalt-setting-child { padding-inline-start: 1rem; border-inline-start: 2px solid var(--color-border-light-2, #888); }

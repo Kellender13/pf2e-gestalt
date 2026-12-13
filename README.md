@@ -4,7 +4,7 @@ Formerly PF2e Gestalt. The internal module ID (`pf2e-gestalt`), installation man
 
 Dual Class, Ancestry Paragon, Skill Paragon, and item-based relic management for Pathfinder Second Edition in Foundry VTT.
 
-Version **1.1.1**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
+Version **1.1.2**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
 
 ## Requirements
 
@@ -70,6 +70,9 @@ Add or remove **Companion** through the native item trait selector. Version 1.1.
 Optional GM world setting, off by default and independent of other variants. On a critical success using PF2e's paid **Craft** action, the chat card offers one payment button for the initial 50% materials cost. Clicking it uses PF2e's existing coin deduction and item creation path, including batch quantities and insufficient-funds checks. No additional crafting days or remaining payment are required. Normal successes, failures, free/daily crafting and repair are unchanged. This applies to newly created native paid crafting result cards; other modules' custom cards, old messages and rerolls that do not regenerate a crafting card are not retroactively recalculated. As with native crafting cards, click payment once.
 
 ### Advanced Crafting (optional)
+
+Settings are grouped into Character Progression, Companions & Equipment, Relics, Advanced Crafting & Invention, and Integrations. All advanced crafting options appear together in the native Configure Settings form. The project ledger is required for advanced project features; standalone native critical crafting and catalog import remain separate. Individual switches control proficiency pricing, critical discount, extra work, accelerated crafting, formula benefit, familiarity, failure material loss, quality, research, field testing, refinement, reverse engineering, Inventor speed/RP/slots/genius, equipment salvage, harvesting, workshop bonuses/time/research institute, and catalog. Research, Inventor, salvage and workshop switches act as parent toggles for their subordinate options. New subordinate settings default on to preserve existing enabled features. Existing keys and saved world values are unchanged. New project hour estimates use current rules; existing projects retain their stored time estimates, while payment discounts use the current enabled rules. Disabling a feature does not delete completed items, flags or projects.
+
 
 Enable **Advanced Crafting** and the desired subordinate switches in Configure Settings → Module Settings. The character sheet's **Advanced Crafting** button opens a persistent project ledger. GMs create/advance projects; owners can view them. Existing native Craft, free/daily crafting, repair, and formulas remain available. The legacy 50%-of-retail native card option is suppressed while Advanced Crafting is enabled. Use the project ledger for discounted crafting, not the native Craft button.
 

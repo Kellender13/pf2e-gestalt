@@ -30,3 +30,20 @@ test('shared actor preparation applies both variants independently and calls nat
   assert.equal(!!actor.rollOptions.all[`${ID}:relic:item-r`],relic);
  }
 });
+
+test('grouped settings retain original keys and independently gate crafting rules',async()=>{
+ const { SETTINGS_GROUPS, settingActive }=await import('../scripts/settings.mjs');
+ const keys=SETTINGS_GROUPS.flatMap(g=>g.entries.map(e=>e.key));
+ assert.equal(new Set(keys).size,keys.length);
+ assert.deepEqual(SETTINGS_GROUPS.map(g=>g.title),['Character Progression','Companions & Equipment','Relics','Advanced Crafting & Invention','Integrations']);
+ for(const key of ['moduleEnabled','criticalCrafting','advancedCrafting','craftResearch','craftCatalog','companionItems','bardingRunes','relics','pathmuncherBridge'])assert.ok(keys.includes(key));
+ settings.set('advancedCrafting',true);
+ settings.set('craftCriticalDiscount',false);settings.set('craftProficiencyPricing',true);
+ assert.equal(settingActive('craftCriticalDiscount'),false);
+ assert.equal(settingActive('craftProficiencyPricing'),true);
+ settings.set('craftInventor',true);settings.set('craftInventorSpeed',false);settings.set('craftInventorSlots',true);
+ assert.equal(settingActive('craftInventorSpeed'),false);
+ assert.equal(settingActive('craftInventorSlots'),true);
+ settings.set('craftInventor',false);assert.equal(settingActive('craftInventorSlots'),false);
+ settings.set('advancedCrafting',false);assert.equal(settingActive('craftProficiencyPricing'),false);
+});

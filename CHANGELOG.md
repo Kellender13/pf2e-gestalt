@@ -1,5 +1,11 @@
 # Changes
 
+## 1.1.1 — Native Companion trait persistence
+
+- Extend PF2e's NPC attack trait dictionary as well as weaponTraits; the weapon document uses both dictionaries when validating and preparing native traits.
+- Retire the fallback checkbox UI. Keep old flags effective until native editing or explicit GM migration; native removal clears the fallback flag.
+- Add regression coverage for both validation passes and legacy flag clearing. Live Foundry testing pending.
+
 ## 1.1.0 — Advanced Crafting preview
 
 - Add opt-in persistent crafting ledger, native checks, hourly work and proficiency-adjusted material costs; critical success halves final calculated cost.

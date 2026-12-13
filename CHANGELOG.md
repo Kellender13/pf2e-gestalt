@@ -1,5 +1,12 @@
 # Changes
 
+## 1.1.2 — Organized settings and granular crafting options
+
+- Group native module settings by character progression, companions, relics, crafting and integrations.
+- Split crafting pricing, critical discount, speed, formula benefit, familiarity, failure loss, field testing, refinement, reverse engineering, Inventor perks, salvage/harvesting and workshop benefits into individual switches.
+- Preserve existing world setting keys and defaults; new child switches default on under existing parent switches.
+- Add tests for independent toggles and calculation behavior. Live Foundry UI validation pending.
+
 ## 1.1.1 — Native Companion trait persistence
 
 - Extend PF2e's NPC attack trait dictionary as well as weaponTraits; the weapon document uses both dictionaries when validating and preparing native traits.

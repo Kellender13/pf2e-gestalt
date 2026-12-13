@@ -1,4 +1,5 @@
 import { criticalCraftingEnabled } from './settings.mjs';
+import { MODULE_ID } from './constants.mjs';
 
 // PF2e's own paid crafting card provides two buttons, one of which already
 // deducts exactly half of Coins.fromPrice(item.price, quantity) AND creates the item.
@@ -24,7 +25,7 @@ export function criticalCraftingFlavor(flavor, context, enabled) {
 
 export function registerCraftingHooks() {
   Hooks.on('preCreateChatMessage',(message,data)=>{
-    if (!criticalCraftingEnabled()) return;
+    if (!criticalCraftingEnabled() || game.settings.get(MODULE_ID, "advancedCrafting") === true) return;
     const flavor=message.flavor ?? data.flavor;
     const context=message.flags?.pf2e?.context ?? data.flags?.pf2e?.context;
     const updated=criticalCraftingFlavor(flavor,context,true);

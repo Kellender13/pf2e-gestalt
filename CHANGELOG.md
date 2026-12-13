@@ -1,5 +1,12 @@
 # Changes
 
+## 1.1.0 — Advanced Crafting preview
+
+- Add opt-in persistent crafting ledger, native checks, hourly work and proficiency-adjusted material costs; critical success halves final calculated cost.
+- Add research, field testing, refinement, formula records, inventor perks and tracked prototype slots.
+- Add craftsmanship properties, material credits, salvage and workshop modifiers; generic homebrew world-item catalog.
+- Add regression tests. Live Foundry validation pending; combat activations and commercial resale remain manual.
+
 ## 1.0.6 — 2026-12-13
 
 - Add opt-in Critical Crafting Success: Half Price variant for paid native Craft result cards.

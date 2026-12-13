@@ -7,6 +7,14 @@ export function registerSettings() {
     scope: "world", config: true, type: Boolean, default: false, requiresReload: true
   });
   for (const [key, name, hint] of [
+    ["advancedCrafting", "Enable Advanced Crafting", "Persistent GM-managed projects with proficiency pricing, half of calculated price on critical success, and hourly crafting."],
+    ["craftExtraWork", "Advanced Crafting: Additional Work", "Reduce pre-critical crafting cost by 5% per eight hours, to a 50% base floor."],
+    ["craftQuality", "Advanced Crafting: Equipment Quality", "Choose craftsmanship properties on critical success; descriptions and flags are recorded, effects are adjudicated manually."],
+    ["craftResearch", "Advanced Crafting: Research and Invention", "Enable RP, reverse engineering, field testing and refinement."],
+    ["craftInventor", "Advanced Crafting: Inventor Benefits", "Apply faster engineering and bonus research progress to Inventors."],
+    ["craftSalvage", "Advanced Crafting: Salvage and Harvesting", "Recover crafting-only material credit and award harvested resources."],
+    ["craftWorkshops", "Advanced Crafting: Workshop Benefits", "Enable workshop time reductions and circumstance bonuses."],
+    ["craftCatalog", "Advanced Crafting: Homebrew Items and Tools", "Enable GM import of generic inventions, tools and components as World Items."],
     ["criticalCrafting", "Critical Crafting Success: Half Price", "A paid Craft action critical success completes the item for its initial 50% materials cost, without additional crafting days. Other outcomes are unchanged."],
     ["companionItems", "Enable Enhanced Companion Equipment", "Allow the native Companion trait on weapons and other physical items; exempt eligible equipped Companion items from companion class item-bonus suppression and AC caps."],
     ["bardingRunes", "Allow Runes on Barding", "Show armor rune controls on light and heavy barding. Independent of Enhanced Companion Equipment; equipped and invested barding receives its native fundamental and supported passive property rune benefits."],

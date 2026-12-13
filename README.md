@@ -4,7 +4,7 @@ Formerly PF2e Gestalt. The internal module ID (`pf2e-gestalt`), installation man
 
 Dual Class, Ancestry Paragon, Skill Paragon, and item-based relic management for Pathfinder Second Edition in Foundry VTT.
 
-Version **1.0.6**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
+Version **1.1.0**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
 
 ## Requirements
 
@@ -68,6 +68,24 @@ A GM can also check **Companion (Gestalt)** in an item's Details tab if the nati
 ### Critical Crafting Success: Half Price
 
 Optional GM world setting, off by default and independent of other variants. On a critical success using PF2e's paid **Craft** action, the chat card offers one payment button for the initial 50% materials cost. Clicking it uses PF2e's existing coin deduction and item creation path, including batch quantities and insufficient-funds checks. No additional crafting days or remaining payment are required. Normal successes, failures, free/daily crafting and repair are unchanged. This applies to newly created native paid crafting result cards; other modules' custom cards, old messages and rerolls that do not regenerate a crafting card are not retroactively recalculated. As with native crafting cards, click payment once.
+
+### Advanced Crafting (optional)
+
+Enable **Advanced Crafting** and the desired subordinate switches in Configure Settings → Module Settings. The character sheet's **Advanced Crafting** button opens a persistent project ledger. GMs create/advance projects; owners can view them. Existing native Craft, free/daily crafting, repair, and formulas remain available. The legacy 50%-of-retail native card option is suppressed while Advanced Crafting is enabled. Use the project ledger for discounted crafting, not the native Craft button.
+
+1. GM approves a world/compendium physical item UUID, quantity, access, required feats, tools, formula, batch size and DC adjustment. Item must be at or below the crafter's level; trained minimum, master at item level 9, legendary at 16.
+2. Log work hours. Base with formula: 8/6/4/2 hours by proficiency, doubled without formula, halved at four levels below character, quartered at eight; minimum 30 minutes. Inventor and workshop multipliers are optional.
+3. Roll the native Crafting statistic against the item-level DC. Failed attempts reset fabrication hours; critical failure accrues 2.5% retail in damaged materials (10% of the revised minimum 25% reserve). These expenses are payable even if the project is abandoned.
+4. Successful base costs are 75/70/65/60% retail. Optional extra work saves 5 percentage points per eight hours to a 50% **pre-critical** floor. Critical success halves that computed price, including extra-work discounts, so the actual minimum is 25% retail. All amounts round up once to copper. Materials are estimated, not debited until completion; damage charges are additional.
+5. Select optional quality properties, then complete: use crafting-only material credit if requested, debit remaining coins, and create the item. A completed project cannot be paid twice. If interrupted in the settling phase, inspect inventory and coins before manually reconciling the actor flag; never repeat payment blindly. One GM editor at a time.
+
+Research projects have 1/3/5/8/12 RP requirements and adjusted DCs, inventor bonus progress at level 3, prototype fabrication, GM-confirmed field testing, refinement, and a stored formula. Inventor benefits add time reductions (25%, then 50% at level 7), tracked prototype slots at 1/7/15, and an optional once-per-world-day success upgrade for research/refinement at level 19. Mount an individually fabricated catalog prototype to a GM-approved owned item; one per host. These are separate from official innovation modifications. Reverse engineering is a GM-approved check after studying the actual item; the module stores the learned design in the ledger, not PF2e's native formula book.
+
+Quality selections are stored on the finished item; applicable source HP, hardness and bulk data are adjusted, although material-derived values may override source changes. Other quality effects and prototype activations require manual GM adjudication; they are not automatic combat actions. Workshop selection applies optional time and circumstance modifiers. Harvested materials are GM-awarded crafting-only credit. Salvaging destroys the selected entire unequipped stack and recovers 10/25/50/60% of eligible value; player-crafted items use at most their recorded paid value. Do not use native full-value sale for discounted crafted items: commercial production/resale must be adjudicated separately. Transferred/split/modified item provenance and simultaneous clients are not transactionally protected.
+
+**Homebrew Items and Tools** is a separate setting. Enable it and use **Import homebrew items** in the ledger (or the module API importHomebrewCatalog()) to create a generic world-item catalog, without creating duplicate entries. It includes five inventions, eight harvesting components and four tool items. Proposed levels, prices, limited uses, host compatibility and component awards are subject to GM review. The catalog is World Items, not a prebuilt compendium; it does not automatically add items to characters. Inventions require research when the research switch is enabled. Industrial businesses remain GM-managed.
+
+Live Foundry testing is still required; validate in a copied world before enabling. In particular, test native statistic roll, coin removal, item creation, quality derived values, dialog rendering and ownership.
 
 ### Pathmuncher
 

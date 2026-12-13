@@ -16,6 +16,8 @@ for(const version of ['8.7.0','8.7.1','8.7.2'])test(`PF2e ${version}: complete s
  assert.ok(hooks.has('renderCharacterSheetPF2e'));
  assert.ok(hooks.has('renderItemSheetPF2e'));
  assert.ok(hooks.has('renderPathmuncherImporter'));
+ assert.ok(hooks.has('preCreateChatMessage'));
+ assert.equal(settings.get('criticalCrafting'),false);
  assert.equal([...wrappers.keys()].filter(k=>k.endsWith('.prepareBaseData')).length,1);
 });
 test('shared actor preparation applies both variants independently and calls native preparation once',()=>{

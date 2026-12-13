@@ -4,7 +4,7 @@ Formerly PF2e Gestalt. The internal module ID (`pf2e-gestalt`), installation man
 
 Dual Class, Ancestry Paragon, Skill Paragon, and item-based relic management for Pathfinder Second Edition in Foundry VTT.
 
-Version **1.0.5**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
+Version **1.0.6**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
 
 ## Requirements
 
@@ -64,6 +64,10 @@ Two independent, opt-in GM world settings (reload required):
 - **Allow Runes on Barding** adds a Barding Runes panel to light/heavy barding Details for GMs. Select potency, resilient and property runes and click Save Barding Runes. The panel writes native rune fields, preserves barding proficiency, respects property slots, and leaves specific magic items read-only. ABP hides fundamental controls as normal. Equipped, invested barding receives fundamental rune bonuses with this setting alone. The GM can invest equipped barding using the rune editor. Shadow, Slick and elemental resistance runes receive passive automation; other properties may require manual effects or activations.
 
 A GM can also check **Companion (Gestalt)** in an item's Details tab if the native trait picker does not list Companion. This saves a fallback flag as well as attempting to save the native trait. Both options default off and are independent of Dual Class. Rune data and traits are not removed when disabling the options; existing native armor rune effects can persist. The bypass covers the companion class AdjustModifier restrictions, item-sourced modifiers and identified native potency/resilient/armor AC bonuses; third-party modifiers without source metadata and rune-specific restrictions may require manual review. Test in a copied world before use.
+
+### Critical Crafting Success: Half Price
+
+Optional GM world setting, off by default and independent of other variants. On a critical success using PF2e's paid **Craft** action, the chat card offers one payment button for the initial 50% materials cost. Clicking it uses PF2e's existing coin deduction and item creation path, including batch quantities and insufficient-funds checks. No additional crafting days or remaining payment are required. Normal successes, failures, free/daily crafting and repair are unchanged. This applies to newly created native paid crafting result cards; other modules' custom cards, old messages and rerolls that do not regenerate a crafting card are not retroactively recalculated. As with native crafting cards, click payment once.
 
 ### Pathmuncher
 

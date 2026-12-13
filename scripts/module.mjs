@@ -1,3 +1,4 @@
+import { registerCraftingHooks } from './crafting.mjs';
 import { registerCompanionTraits, registerCompanionModifiers, registerCompanionHooks } from './companions.mjs';
 import { registerActorOptions } from './actor-options.mjs';
 import { registerPathmuncherHooks, installPathmuncherBridge, pathmuncherStatus } from './pathmuncher.mjs';
@@ -35,6 +36,7 @@ Hooks.once("setup", () => {
   setRuntimeReady(true);
   registerCompanionTraits();
   registerCompanionHooks();
+  registerCraftingHooks();
   registerBoostRows();
   registerSheet();
   registerSkillCounter();
@@ -61,6 +63,7 @@ Hooks.once("ready", () => {
         skillParagon: game.settings.get(MODULE_ID, "skillParagon"),
         companionItems: game.settings.get(MODULE_ID, "companionItems"),
         bardingRunes: game.settings.get(MODULE_ID, "bardingRunes"),
+        criticalCrafting: game.settings.get(MODULE_ID, "criticalCrafting"),
         actor: actor ? {
           level: actor.level,
           classes: actor.itemTypes.class.map((c) => ({ id: c.id, slug: c.slug, key: c.system.keyAbility.selected })),

@@ -7,6 +7,7 @@ export function registerSettings() {
     scope: "world", config: true, type: Boolean, default: false, requiresReload: true
   });
   for (const [key, name, hint] of [
+    ["criticalCrafting", "Critical Crafting Success: Half Price", "A paid Craft action critical success completes the item for its initial 50% materials cost, without additional crafting days. Other outcomes are unchanged."],
     ["companionItems", "Enable Enhanced Companion Equipment", "Allow the native Companion trait on weapons and other physical items; exempt eligible equipped Companion items from companion class item-bonus suppression and AC caps."],
     ["bardingRunes", "Allow Runes on Barding", "Show armor rune controls on light and heavy barding. Independent of Enhanced Companion Equipment; equipped and invested barding receives its native fundamental and supported passive property rune benefits."],
     ["relics", "Enable Relic Manager", "GM tools for relics configured on individual physical items. Uses PF2e Relics plus two Forge supplements from PF2e. Gifts are imported only on explicit Add/Sync."],
@@ -46,3 +47,5 @@ export function relicsEnabled() { return runtimeReady && game.settings.get(MODUL
 
 export function companionItemsEnabled() { return runtimeReady && game.settings.get(MODULE_ID, "companionItems") === true; }
 export function bardingRunesEnabled() { return runtimeReady && game.settings.get(MODULE_ID, "bardingRunes") === true; }
+
+export function criticalCraftingEnabled() { return runtimeReady && game.settings.get(MODULE_ID, "criticalCrafting") === true; }

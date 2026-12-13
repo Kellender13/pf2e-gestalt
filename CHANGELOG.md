@@ -1,5 +1,11 @@
 # Changes
 
+## 1.0.6 — 2026-12-13
+
+- Add opt-in Critical Crafting Success: Half Price variant for paid native Craft result cards.
+- Reuse the native half-price payment and item creation button; remove the remaining-price option and daily discount estimates only on critical successes.
+- Add mocked crafting card and startup regression coverage; live validation pending.
+
 ## 1.0.5 — 2026-12-13
 
 - Rename the displayed module to PF2E Homebrew Rules, including documentation, notifications and release titles.

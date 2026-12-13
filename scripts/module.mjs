@@ -1,6 +1,6 @@
 import { registerAdvancedCraftingHooks, openAdvancedCrafting, importHomebrewCatalog } from './advanced-crafting.mjs';
 import { registerCraftingHooks } from './crafting.mjs';
-import { registerCompanionTraits, registerCompanionModifiers, registerCompanionHooks } from './companions.mjs';
+import { registerCompanionTraits, registerCompanionModifiers, registerCompanionHooks, migrateCompanionTraits } from './companions.mjs';
 import { registerActorOptions } from './actor-options.mjs';
 import { registerPathmuncherHooks, installPathmuncherBridge, pathmuncherStatus } from './pathmuncher.mjs';
 import { registerRelics, registerRelicHooks, openRelics, syncRelics, relicCatalog } from './relics.mjs';
@@ -53,6 +53,7 @@ Hooks.once("setup", () => {
 Hooks.once("ready", () => {
   if(status.ready) registerCompanionTraits();
   game.modules.get(MODULE_ID).api = {
+    migrateCompanionTraits: () => { if(status.ready) return migrateCompanionTraits(); },
     openAdvancedCrafting: actor => { if(status.ready) return openAdvancedCrafting(actor); },
     importHomebrewCatalog: () => { if(status.ready) return importHomebrewCatalog(); },
     openSecondClassBoost, openRelics, syncRelics, relicCatalog, installPathmuncherBridge,

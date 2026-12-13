@@ -1,3 +1,4 @@
+import { registerCompanionTraits, registerCompanionModifiers, registerCompanionHooks } from './companions.mjs';
 import { registerActorOptions } from './actor-options.mjs';
 import { registerPathmuncherHooks, installPathmuncherBridge, pathmuncherStatus } from './pathmuncher.mjs';
 import { registerRelics, registerRelicHooks, openRelics, syncRelics, relicCatalog } from './relics.mjs';
@@ -26,12 +27,14 @@ Hooks.once("setup", () => {
   if (game.modules.get("pf2e-dual-class-items")?.active) {
     fail("Disable Dual Class Items (PF2e) before enabling this fork. Both patch the same methods."); return;
   }
-  const patched = [registerCoexistence(), registerMerge(), registerLadders(), registerClassChoices(), registerActorOptions(), registerRelics()];
+  const patched = [registerCoexistence(), registerMerge(), registerLadders(), registerClassChoices(), registerActorOptions(), registerRelics(), registerCompanionModifiers()];
   if (patched.some((ok) => !ok)) {
     libWrapper.unregister_all(MODULE_ID);
     fail("A required system method could not be patched. All registered patches were removed."); return;
   }
   setRuntimeReady(true);
+  registerCompanionTraits();
+  registerCompanionHooks();
   registerBoostRows();
   registerSheet();
   registerSkillCounter();
@@ -55,6 +58,8 @@ Hooks.once("ready", () => {
         pathmuncher: {...pathmuncherStatus},
         ancestryParagon: game.settings.get(MODULE_ID, "ancestryParagon"),
         skillParagon: game.settings.get(MODULE_ID, "skillParagon"),
+        companionItems: game.settings.get(MODULE_ID, "companionItems"),
+        bardingRunes: game.settings.get(MODULE_ID, "bardingRunes"),
         actor: actor ? {
           level: actor.level,
           classes: actor.itemTypes.class.map((c) => ({ id: c.id, slug: c.slug, key: c.system.keyAbility.selected })),

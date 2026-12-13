@@ -1,3 +1,5 @@
+import { adjustCompanionRules } from './companions.mjs';
+import { companionItemsEnabled } from './settings.mjs';
 import { saveRelic } from './relic-presentation.mjs';
 import { MODULE_ID } from './constants.mjs';
 import { relicsEnabled } from './settings.mjs';
@@ -116,7 +118,8 @@ export function registerRelics() {
   const results=[
     registerLibWrapper('CONFIG.Item.documentClass.prototype.prepareRuleElements',function(wrapped,...args){
       if (giftConfig(this) && (!relicsEnabled() || !isGiftActive(this.actor,this))) return (this.rules=[]);
-      return wrapped(...args);
+      const rules=wrapped(...args);
+      return companionItemsEnabled() ? adjustCompanionRules(this,rules) : rules;
     },'MIXED'),
     registerLibWrapper('CONFIG.Item.documentClass.prototype.toMessage',function(wrapped,...args){
       if (giftConfig(this) && (!relicsEnabled() || !isGiftActive(this.actor,this))) {

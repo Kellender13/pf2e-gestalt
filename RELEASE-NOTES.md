@@ -1,7 +1,5 @@
-# PF2e Gestalt 1.0.2
+# PF2e Gestalt 1.0.3
 
-Compatibility update targeting **PF2e 8.7.2** on Foundry VTT 14, retaining 8.7.0 and 8.7.1. No data migration is required. Live validation remains pending.
+Adds two independent, disabled-by-default homebrew settings: Enhanced Companion Equipment and Allow Runes on Barding. Compatible with the existing Foundry 14 / PF2e 8.7.0–8.7.2 gate. See README for source attribution limits, rune behavior and setup.
 
-The optional Pathmuncher bridge remains limited to 2.0.1; newer importer versions require further compatibility testing.
-
-Back up your world, update through Foundry's module updater, restart, and refresh clients. Test on a copied character before using existing campaign actors.
+Back up your world, update, restart, and test on a copied companion before using existing actors. Remove any previous manual untyped rune workarounds. Live Foundry validation is pending.

@@ -1,5 +1,12 @@
 # Changes
 
+## 1.0.3 — 2026-12-13
+
+- Add independent opt-in Enhanced Companion Equipment and Barding Runes settings.
+- Register native Companion weapon trait and selectively exempt tagged equipment from companion class item-bonus restrictions; keep native stacking.
+- Add GM barding rune editor backed by PF2e's native armor rune data and catalog.
+- Add mocked companion regression coverage; live Foundry validation pending.
+
 ## 1.0.2 — 2026-12-10
 
 - Extend the manifest and runtime allowlist to PF2e 8.7.2 on Foundry 14.

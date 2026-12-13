@@ -2,7 +2,7 @@
 
 Dual Class, Ancestry Paragon, Skill Paragon, and item-based relic management for Pathfinder Second Edition in Foundry VTT.
 
-Version **1.0.2**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
+Version **1.0.3**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
 
 ## Requirements
 
@@ -53,6 +53,15 @@ Owned relics use the bearer's level. World items have a planning level. Gift act
 GM toggles **Allow owning players to choose aspects** and **Allow owning players to choose gifts** save immediately and are independent. Set them on the actual item in the character's inventory. Players use **Relic choices** on Description or the panel at the top of Details. Separate world-item copies retain separate permissions. PF2e's identification and Foundry's ownership rules still apply.
 
 Enable [PF2e Relics](https://github.com/TheErikkuBlade/pf2e-relics) for the full catalog. Creative Spark and Elements of Creation are supplemented through references to core PF2e entries; the compendium's content is not bundled here. Grant players access to the gift compendium when allowing player selection. Nested grants can require manual review; daily expenditure and some gift effects remain manual.
+
+### Enhanced Companion Equipment and Barding Runes
+
+Two independent, opt-in GM world settings (reload required):
+
+- **Enable Enhanced Companion Equipment** makes the native Companion trait available on physical item types including weapons. Equipped, invested where required, Companion-tagged items can bypass the Animal Companion class's item-bonus suppression and AC cap. Other item bonuses and unrelated rules remain restricted. Uses native item bonus stacking, not untyped duplicates. Remove any old manual handwrap/resilient workarounds before enabling.
+- **Allow Runes on Barding** adds a Barding Runes panel to light/heavy barding Details for GMs. Select potency, resilient and property runes and click Save Barding Runes. The panel writes native rune fields, preserves barding proficiency, respects property slots, and leaves specific magic items read-only. ABP hides fundamental controls as normal. Enable Enhanced Companion Equipment and tag the barding Companion for full AC/resilient benefits.
+
+Both options default off and are independent of Dual Class. Rune data and traits are not removed when disabling the options; existing native armor rune effects can persist. The bypass covers the companion class AdjustModifier restrictions, item-sourced modifiers and identified native potency/resilient/armor AC bonuses; third-party modifiers without source metadata and rune-specific restrictions may require manual review. Test in a copied world before use.
 
 ### Pathmuncher
 

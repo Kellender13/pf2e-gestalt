@@ -21,7 +21,7 @@ export function registerLibWrapper(target, fn, type) {
   } catch (error) {
     console.error(`${MODULE_ID} | failed to patch ${target}`, error);
     ui.notifications?.error(
-      `PF2e Gestalt could not patch the system (${target}). Dual-class characters will not `
+      `PF2E Homebrew Rules could not patch the system (${target}). Dual-class characters will not `
       + "work correctly - check the console (F12) and consider reporting this on the module's "
       + "GitHub issues.",
       { permanent: true }

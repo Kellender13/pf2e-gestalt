@@ -1,5 +1,11 @@
 # Changes
 
+## 1.0.5 — 2026-12-13
+
+- Rename the displayed module to PF2E Homebrew Rules, including documentation, notifications and release titles.
+- Retain the internal module ID, repository, install/update URLs, settings and flags; no world data migration is needed.
+- No changes to variant mechanics.
+
 ## 1.0.4 — 2026-12-13
 
 - Re-evaluate companion class restrictions at modifier test time instead of capturing armor state during early preparation.

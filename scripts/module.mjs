@@ -73,5 +73,5 @@ Hooks.once("ready", () => {
     }
   };
   for (const error of status.errors) ui.notifications.error(error, { permanent: true });
-  if (status.ready && game.user.isGM) ui.notifications.info("PF2e Gestalt loaded. Variant toggles are in module settings; test new options on a copied character.");
+  if (status.ready && game.user.isGM) ui.notifications.info("PF2E Homebrew Rules loaded. Variant toggles are in module settings; test new options on a copied character.");
 });

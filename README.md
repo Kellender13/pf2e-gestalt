@@ -1,8 +1,10 @@
-# PF2e Gestalt
+# PF2E Homebrew Rules
+
+Formerly PF2e Gestalt. The internal module ID (`pf2e-gestalt`), installation manifest, settings and flags are unchanged for compatibility.
 
 Dual Class, Ancestry Paragon, Skill Paragon, and item-based relic management for Pathfinder Second Edition in Foundry VTT.
 
-Version **1.0.4**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
+Version **1.0.5**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
 
 ## Requirements
 
@@ -20,7 +22,7 @@ Disable **Dual Class Items (PF2e)** before enabling this module: both modify the
 
 Use this [installation manifest](https://github.com/Kellender13/pf2e-gestalt/releases/latest/download/module.json) into Foundry's **Install Module → Manifest URL** field. Release manifests point to the latest release for updates.
 
-For manual installation, extract the release's **pf2e-gestalt.zip** into `Data/modules/`, producing `Data/modules/pf2e-gestalt/module.json`. Use the attached module ZIP, not GitHub's automatic source-code ZIP. Enable libWrapper and PF2e Gestalt in the world, then configure the desired variants in module settings.
+For manual installation, extract the release's **pf2e-gestalt.zip** into `Data/modules/`, producing `Data/modules/pf2e-gestalt/module.json`. Use the attached module ZIP, not GitHub's automatic source-code ZIP. Enable libWrapper and PF2E Homebrew Rules in the world, then configure the desired variants in module settings.
 
 Upgrading from a preview retains the same `pf2e-gestalt` module ID and existing flags and settings. Replace the module folder, restart the world, and refresh all clients. Back up the world before upgrading. Disabling the module does not remove stored second-class items or granted features.
 

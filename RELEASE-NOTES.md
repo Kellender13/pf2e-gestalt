@@ -1,3 +1,3 @@
-# PF2e Gestalt 1.0.4
+# PF2E Homebrew Rules 1.0.5
 
-Fixes barding rune benefit propagation and missing Companion selection. Enable the desired settings, reload, use the Companion checkbox in Details if needed, and save equipped barding with investment enabled. Adds passive Shadow, Slick and elemental resistance rune automation. Other property runes may still require manual effects. Back up and test on a copied actor; live validation pending.
+Renames PF2e Gestalt to **PF2E Homebrew Rules**. The internal module ID, installation manifest, flags and settings are unchanged, so existing worlds can update normally. Includes all 1.0.4 companion and barding changes. No new rules changes or data migration. Live Foundry validation of the companion/barding changes remains pending.

@@ -1,13 +1,13 @@
-# PF2e Gestalt 0.3.4 — Relics and imports
+# PF2E Homebrew Rules 0.3.4 — Relics and imports
 
 Target: Foundry 14.369, PF2e 8.7.0. This is a source-reviewed and locally tested preview; it still needs live Foundry testing.
 
 ## Install or upgrade
 
 1. Stop Foundry. Replace `Data/modules/pf2e-gestalt` with the `pf2e-gestalt` folder from this ZIP.
-2. Restart. Enable PF2e Gestalt and libWrapper. Keep the earlier Dual Class / Paragon settings you use.
+2. Restart. Enable PF2E Homebrew Rules and libWrapper. Keep the earlier Dual Class / Paragon settings you use.
 3. Install and enable [PF2e Relics](https://github.com/TheErikkuBlade/pf2e-relics/) for its gift catalog. This module does not overwrite that package.
-4. In Configure Settings → PF2e Gestalt, enable **Relic Manager**. For the optional importer bridge, enable **Pathmuncher variant compatibility** with Pathmuncher **2.0.1** installed. Reload.
+4. In Configure Settings → PF2E Homebrew Rules, enable **Relic Manager**. For the optional importer bridge, enable **Pathmuncher variant compatibility** with Pathmuncher **2.0.1** installed. Reload.
 
 ## Make an individual item a relic
 

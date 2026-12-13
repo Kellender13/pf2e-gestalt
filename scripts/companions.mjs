@@ -15,14 +15,16 @@ export function activeCompanionItem(item) {
     item.isEquipped && item.isInvested !== false);
 }
 
-// Use the actual native trait ID rather than a duplicate homebrew label.
+// WeaponPF2e._preUpdate checks weaponTraits, then ItemPF2e._preUpdate and
+// prepareBaseData check WeaponPF2e.validTraits (npcAttackTraits). Both must
+// contain the same native slug; the header picker alone is insufficient.
 export function registerCompanionTraits() {
   if (!game.settings.get(MODULE_ID,'companionItems')) return;
-  for (const key of ['weaponTraits','armorTraits','equipmentTraits','shieldTraits','consumableTraits','treasureTraits','backpackTraits','bookTraits']) {
+  for (const key of ['weaponTraits','npcAttackTraits','armorTraits','equipmentTraits','shieldTraits','consumableTraits','treasureTraits','backpackTraits','bookTraits']) {
     const dictionary = CONFIG.PF2E[key];
     if (dictionary && !Object.hasOwn(dictionary,'companion')) {
       try { dictionary.companion = 'PF2E.TraitCompanion'; }
-      catch (error) { console.warn(MODULE_ID+' | Unable to extend '+key+'; use Companion checkbox.',error); }
+      catch (error) { console.warn(MODULE_ID+' | Unable to extend '+key+'; native Companion trait registration failed.',error); }
     }
   }
 }
@@ -193,36 +195,45 @@ async function renderBardingRunes(sheet,element) {
     } catch(error){ui.notifications.error('Unable to save barding runes: '+error.message);button.disabled=false;}
   });
 }
+// An explicit native trait edit supersedes the legacy fallback flag. Other
+// edits (including rune changes) leave old saved flags untouched until migration.
+export function syncNativeCompanionChange(item, changed, enabled=companionItemsEnabled()) {
+  if(!enabled||!PHYSICAL.has(item?.type))return changed;
+  const traits=changed.system?.traits?.value??changed['system.traits.value'];
+  if(!Array.isArray(traits))return changed;
+  if(traitFlag(item)) {
+    changed.flags??={};changed.flags[MODULE_ID]??={};
+    changed.flags[MODULE_ID].companion=false;
+  }
+  return changed;
+}
+
+// Explicit migration only: preserve the old checkbox benefit until a GM
+// migrates or edits the native trait. Verify persistence before clearing it.
+export async function migrateCompanionTraits() {
+  if(!game.user.isGM||!companionItemsEnabled())throw Error('Enable Enhanced Companion Equipment as GM first.');
+  registerCompanionTraits();
+  const actors=[...game.actors,...(game.scenes?.contents??[]).flatMap(scene=>scene.tokens.contents.filter(t=>!t.actorLink).map(t=>t.actor).filter(Boolean))];
+  const items=[...game.items,...actors.flatMap(a=>[...a.items])];
+  let migrated=0;const failed=[];
+  for(const item of items){
+    if(!PHYSICAL.has(item.type)||!traitFlag(item)||!item.isOwner||item.pack)continue;
+    try{
+      const traits=[...new Set([...(item._source.system.traits.value??[]),'companion'])];
+      await item.update({'system.traits.value':traits});
+      if(!item._source.system.traits.value.includes('companion')){
+        await item.setFlag(MODULE_ID,'companion',true);
+        failed.push(item.uuid);continue;
+      }
+      await item.setFlag(MODULE_ID,'companion',false);migrated++;
+    }catch(error){await item.setFlag(MODULE_ID,'companion',true).catch(()=>{});failed.push(item.uuid);console.warn(MODULE_ID+' | Companion migration',error);}
+  }
+  ui.notifications.info('Companion traits migrated: '+migrated+'; failed: '+failed.length);
+  return {migrated,failed};
+}
 export function registerCompanionHooks() {
-  Hooks.on('renderItemSheetPF2e',renderCompanionCheckbox);
+  Hooks.on('preUpdateItem',(item,changed)=>syncNativeCompanionChange(item,changed));
   Hooks.on('renderItemSheetPF2e',(sheet,element)=>renderBardingRunes(sheet,element).catch(error=>{
     console.error(MODULE_ID+' | Barding rune UI',error);
   }));
-}
-
-function renderCompanionCheckbox(sheet,element) {
-  const item=sheet.item;
-  if(!companionItemsEnabled() || !PHYSICAL.has(item?.type) || !item.isOwner || item.pack || !game.user.isGM)return;
-  registerCompanionTraits();
-  const root=element instanceof HTMLElement?element:element?.[0];
-  const tab=root?.querySelector('.tab[data-tab="details"]');
-  if(!tab || tab.querySelector('.gestalt-companion-trait'))return;
-  const panel=document.createElement('section');panel.className='gestalt-companion-trait';
-  const label=document.createElement('label'),input=document.createElement('input');
-  input.type='checkbox';input.checked=hasCompanionTrait(item);
-  label.append(input,document.createTextNode(' Companion (Gestalt)'));panel.append(label);tab.prepend(panel);
-  input.addEventListener('change',async event=>{
-    event.stopPropagation();
-    if(!companionItemsEnabled()||!game.user.isGM||!item.isOwner||item.pack)return;
-    const checked=input.checked;input.disabled=true;
-    const traits=new Set(item._source.system.traits.value??[]);
-    if(checked)traits.add('companion');else traits.delete('companion');
-    try {
-      // The flag is a fallback for system versions whose trait schema filters out Companion.
-      await item.update({['flags.'+MODULE_ID+'.companion']:checked});
-      try { await item.update({'system.traits.value':[...traits]}); }
-      catch(error){console.warn(MODULE_ID+' | Native Companion trait unavailable; saved checkbox instead.',error);}
-      sheet.render(false);
-    } catch(error){ui.notifications.error('Unable to save Companion trait: '+error.message);input.disabled=false;}
-  });
 }

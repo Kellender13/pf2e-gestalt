@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {activeCompanionItem,companionModifierOptions,adjustCompanionRules,bardingSlotCount,bypassCompanionRestriction,bardingPropertyRules,hasCompanionTrait} from '../scripts/companions.mjs';
+import {activeCompanionItem,companionModifierOptions,adjustCompanionRules,bardingSlotCount,bypassCompanionRestriction,bardingPropertyRules,hasCompanionTrait,registerCompanionTraits,syncNativeCompanionChange} from '../scripts/companions.mjs';
 
 const tagged=(type='weapon')=>({type,isEquipped:true,isInvested:true,system:{traits:{value:['companion'],otherTags:[]},runes:{potency:2}}});
 const rule=()=>({key:'AdjustModifier',predicate:['bonus:type:item'],selectors:['attack','damage','skill-check','saving-throw'],suppress:true});
@@ -66,4 +66,28 @@ test('native slot count honors potency, orichalcum and ABP',()=>{
   assert.equal(bardingSlotCount(3,'orichalcum'),4);
   assert.equal(bardingSlotCount(4,'orichalcum'),4);
   assert.equal(bardingSlotCount(0,null,3),3);
+});
+
+test('registers Companion in both weapon validation dictionaries and preserves existing entries',()=>{
+  globalThis.game={settings:{get:()=>true}};
+  globalThis.CONFIG={PF2E:{weaponTraits:{agile:'Agile'},npcAttackTraits:{reach:'Reach'},equipmentTraits:{companion:'Existing'}}};
+  registerCompanionTraits();
+  assert.equal(globalThis.CONFIG.PF2E.weaponTraits.companion,'PF2E.TraitCompanion');
+  assert.equal(globalThis.CONFIG.PF2E.npcAttackTraits.companion,'PF2E.TraitCompanion');
+  assert.equal(globalThis.CONFIG.PF2E.weaponTraits.agile,'Agile');
+  assert.equal(globalThis.CONFIG.PF2E.equipmentTraits.companion,'Existing');
+  const proposed=['companion','agile'];
+  const weapon=proposed.filter(t=>t in globalThis.CONFIG.PF2E.weaponTraits);
+  // In PF2e NPC attack traits also contains all weapon traits.
+  globalThis.CONFIG.PF2E.npcAttackTraits.agile='Agile';
+  assert.deepEqual(weapon.filter(t=>t in globalThis.CONFIG.PF2E.npcAttackTraits),proposed);
+});
+test('native trait removal clears old checkbox fallback; unrelated updates do not',()=>{
+  const item={type:'weapon',flags:{'pf2e-gestalt':{companion:true}}};
+  assert.deepEqual(syncNativeCompanionChange(item,{'system.runes.potency':2},true),{'system.runes.potency':2});
+  const change=syncNativeCompanionChange(item,{'system.traits.value':['agile']},true);
+  assert.equal(change.flags['pf2e-gestalt'].companion,false);
+  assert.deepEqual(change['system.traits.value'],['agile']);
+  const disabled=syncNativeCompanionChange(item,{'system.traits.value':[]},false);
+  assert.equal(disabled.flags,undefined);
 });

@@ -96,11 +96,12 @@ async function refund(actor,cp) {
 }
 async function roll(actor,dc,label,workshop=0) {
   const stat=actor.skills?.crafting;
-  if(!stat?.roll)throw Error('Native Crafting statistic unavailable.');
+  const check=stat?.check??stat;
+  if(!check?.roll)throw Error('Native Crafting statistic unavailable.');
   const bonus=enabled('craftWorkshops')?WORKSHOPS[workshop][0]:0;
   // PF2e applies degree adjustments, natural 1/20 and the actor's native modifiers.
   const modifiers=bonus?[new game.pf2e.Modifier({label:'Crafting workshop',modifier:bonus,type:'circumstance'})]:[];
-  const result=await stat.roll({dc:{value:dc},label,extraRollOptions:['action:craft'],modifiers});
+  const result=await check.roll({dc:{value:dc},label,extraRollOptions:['action:craft'],modifiers});
   if(!result)return null;
   if(![0,1,2,3].includes(result.degreeOfSuccess))throw Error('Crafting check did not return a degree of success.');
   return result.degreeOfSuccess;
@@ -120,9 +121,10 @@ export async function startProject(actor,{uuid,quantity=1,formula=false,workshop
     complexity=integer(complexity,-1,4);
     if(complexity>=0&&!enabled('craftResearch'))throw Error('Research is disabled.');
     const source=item.toObject();delete source._id;
+    if(item.contents?.size||item.contents?.length||item.subitems?.length)throw Error('Choose an empty item without attached subitems.');
     source.system.quantity=quantity;
     if(source.system.containerId!==undefined)source.system.containerId=null;
-    if(source.system.equipped)source.system.equipped={carryType:'worn',handsHeld:0};
+    if(source.system.equipped){source.system.equipped.carryType='worn';source.system.equipped.handsHeld=0;source.system.equipped.invested=null;}
     const known=s.designs.includes(uuid);formula=Boolean(formula||known);
     const eng=inventor(actor), retail=priceCP(item,quantity);
     if(retail<=0)throw Error('Set a positive market price on the source item first.');
@@ -192,9 +194,10 @@ export async function completeProject(actor,id,{properties=[],useCredit=true}={}
     const cost=craftCost(p.retail,p.rank,p.days,p.critical), total=cost+p.loss;
     const credit=enabled('craftSalvage')&&useCredit?Math.min(s.credit,total):0, coins=total-credit;
     const source=clone(p.source);
+    // Use the module's actual paid cost for provenance; PF2e's ordinary sell action is not intercepted.
     source.flags??={};source.flags[MODULE_ID]??={};
     source.flags[MODULE_ID].crafted={paid:cost,quantity:p.quantity,projectId:p.id,quality:selections.map(q=>q[0])};
-    if(selections.length)source.system.description.value+=( '<hr><p><strong>Craftsmanship:</strong></p><ul>'+selections.map(q=>'<li>'+esc(q[0])+': '+esc(q[2])+'</li>').join('')+'</ul>');
+    if(selections.length)source.system.description.value=(source.system.description.value??'')+( '<hr><p><strong>Craftsmanship:</strong></p><ul>'+selections.map(q=>'<li>'+esc(q[0])+': '+esc(q[2])+'</li>').join('')+'</ul>');
     // Store pending first. If an interrupted transaction occurs, fail closed for GM reconciliation.
     p.phase='settling';p.settlement={coins,credit};await save(actor,s);
     try{await pay(actor,coins);}catch(e){p.phase='payment';delete p.settlement;await save(actor,s);throw e;}
@@ -213,7 +216,9 @@ export async function salvage(actor,itemId) {
     if(!enabled('craftSalvage'))throw Error('Salvaging is disabled.');
     const item=actor.items.get(itemId);if(!item)throw Error('Item not found.');
     checkItem(actor,item);
+    if(item.getFlag(MODULE_ID,'prototypeHost')||actor.items.some(i=>i.getFlag(MODULE_ID,'prototypeHost')===itemId))throw Error('Uninstall prototypes before salvaging.');
     if(item.isEquipped||item.contents?.size||item.contents?.length)throw Error('Unequip the item and empty any container first.');
+    if(item.subitems?.length)throw Error('Remove attached subitems before salvaging.');
     const q=Number(item.quantity??1),cp=priceCP(item,q),crafted=item.getFlag(MODULE_ID,'crafted');
     const paid=crafted?Math.floor(crafted.paid*q/crafted.quantity):null;
     const outcome=await roll(actor,DC[item.level??item.system.level.value],'Salvage: '+item.name);
@@ -234,6 +239,39 @@ export async function learnFormula(actor,uuid) {
     const outcome=await roll(actor,DC[item.level??item.system.level.value],'Reverse Engineer: '+item.name);
     if(outcome>=2&&!s.designs.includes(uuid)){s.designs.push(uuid);await save(actor,s);}
     return outcome;
+  });
+}
+export const prototypeSlots=level=>level>=15?3:level>=7?2:1;
+const prototypeSlugs=CATALOG.slice(0,5).map(c=>c[0]);
+export async function installPrototype(actor,prototypeId,hostId) {
+  return locked(actor,async ()=>{
+    if(!inventor(actor))throw Error('Inventor benefits are disabled or actor is not an Inventor.');
+    const prototype=actor.items.get(prototypeId),host=actor.items.get(hostId);
+    if(!prototype||!host||prototypeId===hostId||!physicalTypes.includes(host.type))throw Error('Select a distinct owned equipment host.');
+    const slug=prototype.getFlag(MODULE_ID,'craftCatalogSlug');
+    if(!prototypeSlugs.includes(slug))throw Error('Select an approved homebrew prototype.');
+    if(!prototype.getFlag(MODULE_ID,'crafted')||prototype.quantity!==1)throw Error('Prototype must be individually fabricated.');
+    const active=actor.items.filter(i=>i.getFlag(MODULE_ID,'prototypeHost'));
+    if(prototype.getFlag(MODULE_ID,'prototypeHost'))throw Error('Prototype is already installed.');
+    if(active.length>=prototypeSlots(actor.level))throw Error('No available prototype slots.');
+    if(active.some(i=>i.getFlag(MODULE_ID,'prototypeHost')===hostId))throw Error('Host already has an installed prototype.');
+    await prototype.setFlag(MODULE_ID,'prototypeHost',hostId);
+  });
+}
+export async function uninstallPrototype(actor,prototypeId) {
+  return locked(actor,async ()=>{
+    const item=actor.items.get(prototypeId);if(!item?.getFlag(MODULE_ID,'prototypeHost'))throw Error('Prototype is not installed.');
+    await item.unsetFlag(MODULE_ID,'prototypeHost');
+  });
+}
+export async function cancelProject(actor,id) {
+  return locked(actor,async s=>{
+    const p=target(s,id);
+    if(['settling','complete'].includes(p.phase))throw Error('Completed or pending-payment projects cannot be cancelled.');
+    // Failed material attempts still cost resources even if the project is abandoned.
+    await pay(actor,p.loss);
+    s.projects=s.projects.filter(x=>x.id!==id);
+    await save(actor,s);
   });
 }
 export async function importHomebrewCatalog() {
@@ -264,16 +302,17 @@ async function ask(title,content,buttons) {
 }
 export async function openAdvancedCrafting(actor) {
   if(!enabled('advancedCrafting')||!actor?.isOwner||actor.type!=='character')return;
-  let again=true;
-  while(again){
+  while(enabled('advancedCrafting')){
     const s=getState(actor), list=s.projects.filter(p=>p.phase!=='complete');
     const rows=list.map(p=>'<li><strong>'+esc(p.name)+'</strong> ×'+p.quantity+' — '+esc(p.phase)+'; '+p.worked+'/'+p.hours+' h; RP '+p.rp+'/'+p.rpGoal+'; research '+p.researchWorked+'/'+p.researchTime+' h; estimate '+gp(craftCost(p.retail,p.rank,p.days,p.critical)+p.loss)+'</li>').join('');
-    const base='<p>Material credit: '+gp(s.credit)+' | Completed projects: '+s.projects.filter(p=>p.phase==='complete').length+' | Known designs: '+s.designs.length+'</p><ul>'+rows+'</ul>';
+    const mounted=actor.items.filter(i=>i.getFlag(MODULE_ID,'prototypeHost')).map(i=>esc(i.name)+' → '+esc(actor.items.get(i.getFlag(MODULE_ID,'prototypeHost'))?.name??'missing host')).join('; ');
+    const base=(inventor(actor)?'<p>Prototype slots: '+prototypeSlots(actor.level)+'; installed: '+(mounted||'none')+'</p>':'')+'<p>Material credit: '+gp(s.credit)+' | Completed projects: '+s.projects.filter(p=>p.phase==='complete').length+' | Known designs: '+s.designs.length+'</p><ul>'+rows+'</ul>';
     if(!game.user.isGM){await ask('Advanced Crafting — '+actor.name,base+'<p>Ask the GM to approve and advance projects.</p>',[['close','Close']]);return;}
-    const buttons=[['start','New project'],['work','Log hours'],['check','Roll check'],['field','Approve field test'],['finish','Complete'],['close','Close']];
+    const buttons=[['start','New project'],['work','Log hours'],['check','Roll check'],['field','Approve field test'],['finish','Complete'],['cancelProject','Cancel project'],['close','Close']];
     if(enabled('craftSalvage'))buttons.splice(-1,0,['salvage','Salvage'],['materials','Award materials']);
     if(enabled('craftResearch'))buttons.splice(-1,0,['formula','Reverse engineer']);
     if(enabled('craftCatalog'))buttons.splice(-1,0,['catalog','Import homebrew items']);
+    if(inventor(actor))buttons.splice(-1,0,['install','Install prototype'],['uninstall','Uninstall prototype']);
     const a=await ask('Advanced Crafting — '+actor.name,base+select('id','Project',list.map(p=>[p.id,p.name+' — '+p.phase]))+input('hours','Work hours','number','2'),buttons);
     if(!a||a.action==='close')return;
     try{
@@ -302,9 +341,18 @@ export async function openAdvancedCrafting(actor) {
       } else if(a.action==='formula'){
         const b=await ask('Reverse engineer design',input('uuid','World / compendium source UUID')+checkbox('approved','GM verified access and studied actual item'),[['roll','Roll Crafting'],['cancel','Cancel']]);
         if(b?.action==='roll'&&b.approved)await learnFormula(actor,b.uuid);
+      } else if(a.action==='cancelProject'){
+        const b=await ask('Cancel project','<p>Outstanding failed-material costs will be charged. Cancel permanently?</p>',[['yes','Cancel project'],['no','Keep']]);
+        if(b?.action==='yes')await cancelProject(actor,a.id);
+      } else if(a.action==='install'){
+        const b=await ask('Install prototype',select('prototype','Prototype',actor.items.filter(i=>prototypeSlugs.includes(i.getFlag(MODULE_ID,'craftCatalogSlug'))).map(i=>[i.id,i.name]))+
+          select('host','Host',actor.items.filter(i=>physicalTypes.includes(i.type)).map(i=>[i.id,i.name]))+checkbox('approved','GM approved host compatibility and installation'),[['install','Install'],['cancel','Cancel']]);
+        if(b?.action==='install'&&b.approved)await installPrototype(actor,b.prototype,b.host);
+      } else if(a.action==='uninstall'){
+        const b=await ask('Uninstall prototype',select('prototype','Prototype',actor.items.filter(i=>i.getFlag(MODULE_ID,'prototypeHost')).map(i=>[i.id,i.name])),[['uninstall','Uninstall'],['cancel','Cancel']]);
+        if(b?.action==='uninstall')await uninstallPrototype(actor,b.prototype);
       } else if(a.action==='catalog')await importHomebrewCatalog();
     }catch(e){ui.notifications.error(e.message);}
-    again=enabled('advancedCrafting');
   }
 }
 export function registerAdvancedCraftingHooks() {

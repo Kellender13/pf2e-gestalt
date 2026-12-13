@@ -1,45 +1,96 @@
 import { MODULE_ID } from "./constants.mjs";
 let runtimeReady = false;
 export function setRuntimeReady(value) { runtimeReady = value; }
+
+// Existing keys and values remain unchanged. New child switches default on to
+// preserve the previous behavior when their existing parent option is enabled.
+const b=(key,name,hint,defaultValue=false,parent=null)=>({key,name,hint,type:Boolean,default:defaultValue,parent});
+const n=(key,name,hint,type,defaultValue,extra={})=>({key,name,hint,type,default:defaultValue,...extra});
+export const SETTINGS_GROUPS=[
+  {title:'Character Progression',entries:[
+    b('moduleEnabled','Dual Class','Allow two full classes. Test new combinations on a copied character.'),
+    b('ancestryParagon','Ancestry Paragon','Two ancestry feats at level 1, then one at every odd level.'),
+    b('skillParagon','Skill Paragon','Choose a paragon skill and qualifying common general skill feats.'),
+    b('skillCounter','Skill Budget Helper','Display an advisory skill budget on character sheets.',true)
+  ]},
+  {title:'Companions & Equipment',entries:[
+    b('companionItems','Enhanced Companion Equipment','Allow native Companion traits and eligible equipped items to bypass companion item-bonus suppression.'),
+    b('bardingRunes','Runes on Barding','Enable native rune fields and supported passive property rune benefits.')
+  ]},
+  {title:'Relics',entries:[
+    b('relics','Relic Manager','Configure relic aspects and gifts on physical items.'),
+    n('relicAspectLimit','Default Aspect Limit','Maximum aspects for new relics; individual items may override.',Number,2,{range:{min:1,max:20,step:1}}),
+    n('relicGiftSchedule','Gift Unlock Schedule','Comma-separated level:tier pairs (minor, major, grand).',String,'1:minor,5:minor,9:major,13:major,17:grand')
+  ]},
+  {title:'Advanced Crafting & Invention',entries:[
+    b('advancedCrafting','Enable Crafting Project Ledger','Required for the advanced workflow. Disabling it preserves projects and restores native Craft.'),
+    b('criticalCrafting','Native Craft: Half Price on Critical Success','Standalone native Craft option; applies only when the project ledger is disabled.'),
+    b('craftProficiencyPricing','Proficiency-Based Pricing','Success costs 75/70/65/60% retail by rank; off uses 100%.',true,'advancedCrafting'),
+    b('craftCriticalDiscount','Critical Success Discount','Halve the final calculated crafting price; off keeps the ordinary success price.',true,'advancedCrafting'),
+    b('craftExtraWork','Additional Work Discounts','Each additional eight hours reduces base cost by 5 percentage points, to a 50% pre-critical floor.',false,'advancedCrafting'),
+    b('craftAccelerated','Accelerated Crafting','Use 8/6/4/2 base hours by rank; off uses eight hours with formula or sixteen without.',true,'advancedCrafting'),
+    b('craftFamiliarity','Item-Level Familiarity','Halve time for items four levels below the character, quarter it at eight levels below.',true,'advancedCrafting'),
+    b('craftFormulaSpeed','Formula Time Benefit','Known formulas halve setup time; off treats all projects as without formula.',true,'advancedCrafting'),
+    b('craftFailureLoss','Critical Failure Material Loss','Accrue 2.5% retail in damaged materials on fabrication critical failure.',true,'advancedCrafting'),
+    b('craftQuality','Equipment Quality','Choose craftsmanship properties on critical success.',false,'advancedCrafting'),
+    b('craftResearch','Research & Invention','Enable RP, experimental designs and stored formulas.',false,'advancedCrafting'),
+    b('craftFieldTesting','Prototype Field Testing','Require GM-approved field testing before an invention is finished.',true,'craftResearch'),
+    b('craftRefinement','Prototype Refinement','Require a final refinement check after prototype fabrication/testing.',true,'craftResearch'),
+    b('craftReverseEngineering','Reverse Engineering','Enable reverse engineering of existing items.',true,'craftResearch'),
+    b('craftInventor','Inventor Benefits','Enable the Inventor-specific rules selected below.',false,'advancedCrafting'),
+    b('craftInventorSpeed','Inventor: Engineering Speed','25% time reduction, improving to 50% at level 7.',true,'craftInventor'),
+    b('craftInventorResearch','Inventor: Rapid Development','One bonus RP on successful research checks from level 3.',true,'craftInventor'),
+    b('craftInventorSlots','Inventor: Prototype Slots','Track one/two/three installed prototypes at levels 1/7/15.',true,'craftInventor'),
+    b('craftInventorGenius','Inventor: Genius Inventor','At level 19, upgrade a successful research/refinement check once per world day.',true,'craftInventor'),
+    b('craftSalvage','Salvaging & Material Credits','Enable reusable crafting-only material credit.',false,'advancedCrafting'),
+    b('craftSalvageItems','Equipment Salvaging','Dismantle equipment for 10/25/50/60% recoverable value.',true,'craftSalvage'),
+    b('craftHarvesting','Creature & Construct Harvesting','Let GMs award harvested material credit.',true,'craftSalvage'),
+    b('craftWorkshops','Workshop Benefits','Enable selected facility modifiers.',false,'advancedCrafting'),
+    b('craftWorkshopCheck','Workshop: Check Bonuses','Apply the facility circumstance bonus to Crafting checks.',true,'craftWorkshops'),
+    b('craftWorkshopTime','Workshop: Time Reduction','Apply the facility time multiplier.',true,'craftWorkshops'),
+    b('craftResearchInstitute','Workshop: Research Institute','Reduce invention RP requirements by one, minimum one.',true,'craftWorkshops'),
+    b('craftCatalog','Homebrew Items & Tools','Allow import of generic inventions, components and tools into World Items.')
+  ]},
+  {title:'Integrations',entries:[
+    b('pathmuncherBridge','Pathmuncher Compatibility (2.0.1)','Preserve managed variant items and choices on reimport. Other versions remain gated.')
+  ]}
+];
+const definitions=new Map(SETTINGS_GROUPS.flatMap(group=>group.entries.map(e=>[e.key,e])));
+export function settingActive(key) {
+  const def=definitions.get(key);
+  // Nullish fallback only supports old test fixtures or pre-registration calls.
+  const value=game.settings.get(MODULE_ID,key)??def?.default;
+  return value===true && (!def?.parent||settingActive(def.parent));
+}
 export function registerSettings() {
-  game.settings.register(MODULE_ID, "moduleEnabled", {
-    name: "Enable Dual Class", hint: "Allow two full classes. Test new class combinations on a copied character first.",
-    scope: "world", config: true, type: Boolean, default: false, requiresReload: true
-  });
-  for (const [key, name, hint] of [
-    ["advancedCrafting", "Enable Advanced Crafting", "Persistent GM-managed projects with proficiency pricing, half of calculated price on critical success, and hourly crafting."],
-    ["craftExtraWork", "Advanced Crafting: Additional Work", "Reduce pre-critical crafting cost by 5% per eight hours, to a 50% base floor."],
-    ["craftQuality", "Advanced Crafting: Equipment Quality", "Choose craftsmanship properties on critical success; descriptions and flags are recorded, effects are adjudicated manually."],
-    ["craftResearch", "Advanced Crafting: Research and Invention", "Enable RP, reverse engineering, field testing and refinement."],
-    ["craftInventor", "Advanced Crafting: Inventor Benefits", "Apply faster engineering and bonus research progress to Inventors."],
-    ["craftSalvage", "Advanced Crafting: Salvage and Harvesting", "Recover crafting-only material credit and award harvested resources."],
-    ["craftWorkshops", "Advanced Crafting: Workshop Benefits", "Enable workshop time reductions and circumstance bonuses."],
-    ["craftCatalog", "Advanced Crafting: Homebrew Items and Tools", "Enable GM import of generic inventions, tools and components as World Items."],
-    ["criticalCrafting", "Critical Crafting Success: Half Price", "A paid Craft action critical success completes the item for its initial 50% materials cost, without additional crafting days. Other outcomes are unchanged."],
-    ["companionItems", "Enable Enhanced Companion Equipment", "Allow the native Companion trait on weapons and other physical items; exempt eligible equipped Companion items from companion class item-bonus suppression and AC caps."],
-    ["bardingRunes", "Allow Runes on Barding", "Show armor rune controls on light and heavy barding. Independent of Enhanced Companion Equipment; equipped and invested barding receives its native fundamental and supported passive property rune benefits."],
-    ["relics", "Enable Relic Manager", "GM tools for relics configured on individual physical items. Uses PF2e Relics plus two Forge supplements from PF2e. Gifts are imported only on explicit Add/Sync."],
-    ["ancestryParagon", "Enable Ancestry Paragon", "Two ancestry feats at level 1, then one at every odd level. Independent of Dual Class."],
-    ["skillParagon", "Enable Skill Paragon (Starfinder variant)", "Choose a skill on each character. Automates proficiency and qualifying core common general skill feats; special prerequisites and replacement benefits need review."]
-  ]) game.settings.register(MODULE_ID, key, {
-    name, hint, scope: "world", config: true, type: Boolean, default: false, requiresReload: true
-  });
-  game.settings.register(MODULE_ID, "pathmuncherBridge", {
-    name: "Enable Pathmuncher variant compatibility (2.0.1)", hint: "Preserve variant-managed items and choices on reimport, import a core second class, and place extra ancestry/class feats. Source-reviewed against Pathmuncher 2.0.1; test on a copied character.",
-    scope: "world", config: true, type: Boolean, default: false, requiresReload: true
-  });
-  game.settings.register(MODULE_ID, "relicAspectLimit", {
-    name: "Relics: default aspect limit", hint: "Maximum aspects for new relics. Each item can have its own limit in Relic settings.",
-    scope: "world", config: true, type: Number, default: 2, range: {min: 1, max: 20, step: 1}
-  });
-  game.settings.register(MODULE_ID, "relicGiftSchedule", {
-    name: "Relics: gift unlock levels", hint: "One slot per entry: level:tier, separated by commas. Tiers: minor, major, grand. Example: 1:minor,5:minor,9:major,13:major,17:grand. Lower-tier gifts can use higher-tier slots. Editing this also changes existing relics' active gifts.",
-    scope: "world", config: true, type: String, default: "1:minor,5:minor,9:major,13:major,17:grand", requiresReload: true
-  });
-  game.settings.register(MODULE_ID, "skillCounter", {
-    name: "Show skill budget helper", hint: "Informational only; select skills and skill increases on the sheet.",
-    scope: "world", config: true, type: Boolean, default: true, requiresReload: true
-  });
+  for(const group of SETTINGS_GROUPS)for(const {key,name,hint,type,default:defaultValue,range} of group.entries) {
+    game.settings.register(MODULE_ID,key,{
+      name,hint,scope:'world',config:true,type,default:defaultValue,requiresReload:true,...(range?{range}:{})
+    });
+  }
+  Hooks.on('renderSettingsConfig',(_app,html)=>groupSettingsUI(html));
+}
+export function groupSettingsUI(html) {
+  const root=html instanceof HTMLElement?html:html?.[0];
+  if(!root?.querySelector)return;
+  // Keep Foundry's own inputs and form submission. No parallel settings store.
+  for(const old of root.querySelectorAll('[data-gestalt-settings-heading]'))old.remove();
+  for(const group of SETTINGS_GROUPS) {
+    let first=null;
+    for(const entry of group.entries) {
+      const input=root.querySelector('[name="'+MODULE_ID+'.'+entry.key+'"]');
+      const row=input?.closest('.form-group');
+      if(!row)continue;
+      first??=row;
+      row.classList.toggle('gestalt-setting-child',Boolean(entry.parent));
+    }
+    if(!first)continue;
+    const heading=document.createElement('h3');
+    heading.className='gestalt-settings-heading';
+    heading.dataset.gestaltSettingsHeading='true';
+    heading.textContent=group.title;
+    first.before(heading);
+  }
 }
 export function moduleEnabled() {
   return runtimeReady && game.settings.get(MODULE_ID, "moduleEnabled") === true;

@@ -1,3 +1,4 @@
+import { registerAdvancedCraftingHooks, openAdvancedCrafting, importHomebrewCatalog } from './advanced-crafting.mjs';
 import { registerCraftingHooks } from './crafting.mjs';
 import { registerCompanionTraits, registerCompanionModifiers, registerCompanionHooks } from './companions.mjs';
 import { registerActorOptions } from './actor-options.mjs';
@@ -37,6 +38,7 @@ Hooks.once("setup", () => {
   registerCompanionTraits();
   registerCompanionHooks();
   registerCraftingHooks();
+  registerAdvancedCraftingHooks();
   registerBoostRows();
   registerSheet();
   registerSkillCounter();
@@ -51,6 +53,8 @@ Hooks.once("setup", () => {
 Hooks.once("ready", () => {
   if(status.ready) registerCompanionTraits();
   game.modules.get(MODULE_ID).api = {
+    openAdvancedCrafting: actor => { if(status.ready) return openAdvancedCrafting(actor); },
+    importHomebrewCatalog: () => { if(status.ready) return importHomebrewCatalog(); },
     openSecondClassBoost, openRelics, syncRelics, relicCatalog, installPathmuncherBridge,
     armSecondClass, clearArm, buildSections, syncSecondaryClassFeatures,
     tallyTrainedSkills, removeSecondClass, openSkillParagon, syncSkillParagon,
@@ -63,6 +67,7 @@ Hooks.once("ready", () => {
         skillParagon: game.settings.get(MODULE_ID, "skillParagon"),
         companionItems: game.settings.get(MODULE_ID, "companionItems"),
         bardingRunes: game.settings.get(MODULE_ID, "bardingRunes"),
+        advancedCrafting: game.settings.get(MODULE_ID, "advancedCrafting"),
         criticalCrafting: game.settings.get(MODULE_ID, "criticalCrafting"),
         actor: actor ? {
           level: actor.level,

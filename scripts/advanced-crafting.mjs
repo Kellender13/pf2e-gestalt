@@ -1,18 +1,19 @@
 import { MODULE_ID } from './constants.mjs';
+import { settingActive as enabled } from './settings.mjs';
 import { variantControls } from './sheet-controls.mjs';
 
 // Store amounts as integer copper pieces; no intermediate rounding.
 const DC = [14,15,16,18,19,20,22,23,24,26,27,28,30,31,32,34,35,36,38,39,40,42,44,46,48,50];
 export const COMPLEXITY = [[1,0],[3,2],[5,5],[8,5],[12,10]];
 export const WORKSHOPS = [[0,1],[0,1],[1,1],[1,.75],[2,.75],[2,.5]];
-export function craftCost(cp, rank, days=0, critical=false) {
+export function craftCost(cp, rank, days=0, critical=false, proficiencyPricing=true) {
   if (!Number.isSafeInteger(cp) || cp<0 || !Number.isInteger(rank) || rank<1 || rank>4 || !Number.isInteger(days) || days<0) throw Error('Invalid crafting estimate');
-  return Math.ceil(cp * Math.max(50, [75,70,65,60][rank-1]-5*days) / (critical?200:100));
+  return Math.ceil(cp * Math.max(50, (proficiencyPricing?[75,70,65,60][rank-1]:100)-5*days) / (critical?200:100));
 }
-export function craftHours(rank, level, itemLevel, formula, inventor=false, workshop=0) {
+export function craftHours(rank, level, itemLevel, formula, inventor=false, workshop=0, options={}) {
   if (!Number.isInteger(rank)||rank<1||rank>4||!WORKSHOPS[workshop]) throw Error('Invalid crafting requirements');
   const difference=level-itemLevel;
-  return Math.max(.5,[8,6,4,2][rank-1]*(formula?1:2)*(difference>=8?.25:difference>=4?.5:1)*(inventor?(level>=7?.5:.75):1)*WORKSHOPS[workshop][1]);
+  return Math.max(.5,(options.accelerated===false?8:[8,6,4,2][rank-1])*(formula&&options.formulaSpeed!==false?1:2)*(options.familiarity===false?1:difference>=8?.25:difference>=4?.5:1)*(inventor?(level>=7?.5:.75):1)*(options.workshopTime===false?1:WORKSHOPS[workshop][1]));
 }
 export function researchProgress(points, outcome, inventor=false) {
   return Math.max(0,points+([ -1,0,1,2 ][outcome]??0)+(inventor&&outcome>=2?1:0));
@@ -55,7 +56,6 @@ export const CATALOG = [
   ['arcane-test-bench','Arcane Test Bench',5,150,'Stationary testing tools for a specialized or advanced workshop.'],
   ['calibration-kit','Instrument Calibration Kit',4,90,'Tools for calibration and refinement of experimental devices.']
 ];
-const enabled=key=>game.settings.get(MODULE_ID,key)===true;
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const gp=cp=>(cp/100).toFixed(2)+' gp';
 const clone=value=>JSON.parse(JSON.stringify(value));
@@ -64,6 +64,8 @@ const locks=new Set();
 const physicalTypes=['armor','weapon','equipment','consumable','shield','treasure','backpack'];
 const rankOf=a=>Number(a.skills?.crafting?.rank??a.system?.skills?.crafting?.rank??0);
 const inventor=a=>enabled('craftInventor')&&a.itemTypes.class.some(c=>c.slug==='inventor'||c.system?.slug==='inventor');
+const projectCost=p=>craftCost(p.retail,p.rank,enabled('craftExtraWork')?p.days:0,p.critical&&enabled('craftCriticalDiscount'),enabled('craftProficiencyPricing'));
+const fabricationNext=p=>p.complexity<0?'payment':enabled('craftFieldTesting')?'fieldTest':enabled('craftRefinement')?'refinement':'payment';
 const getState=a=>clone(a.getFlag(MODULE_ID,'craftProjects')??{projects:[],credit:0,designs:[]});
 const save=(a,s)=>a.setFlag(MODULE_ID,'craftProjects',s);
 function requireGM(actor) {
@@ -101,7 +103,7 @@ async function roll(actor,dc,label,workshop=0) {
   const stat=actor.skills?.crafting;
   const check=stat?.check??stat;
   if(!check?.roll)throw Error('Native Crafting statistic unavailable.');
-  const bonus=enabled('craftWorkshops')?WORKSHOPS[workshop][0]:0;
+  const bonus=enabled('craftWorkshopCheck')?WORKSHOPS[workshop][0]:0;
   // PF2e applies degree adjustments, natural 1/20 and the actor's native modifiers.
   const modifiers=bonus?[new game.pf2e.Modifier({label:'Crafting workshop',modifier:bonus,type:'circumstance'})]:[];
   const result=await check.roll({dc:{value:dc},label,extraRollOptions:['action:craft'],modifiers});
@@ -134,9 +136,9 @@ export async function startProject(actor,{uuid,quantity=1,formula=false,workshop
     const eng=inventor(actor), retail=priceCP(item,quantity);
     if(retail<=0)throw Error('Set a positive market price on the source item first.');
     const p={id:foundry.utils.randomID(),uuid,name:item.name,source,rank,level,quantity,retail,formula,workshop,eng,
-      hours:craftHours(rank,actor.level,level,formula,eng,workshop),worked:0,days:0,rp:0,researchWorked:0,complexity,
-      researchTime:Math.max(.5,2*(eng?(actor.level>=7?.5:.75):1)*WORKSHOPS[workshop][1]),
-      rpGoal:complexity<0?0:Math.max(1,COMPLEXITY[complexity][0]-(enabled('craftWorkshops')&&researchInstitute?1:0)),
+      hours:craftHours(rank,actor.level,level,formula,eng&&enabled('craftInventorSpeed'),workshop,{accelerated:enabled('craftAccelerated'),familiarity:enabled('craftFamiliarity'),formulaSpeed:enabled('craftFormulaSpeed'),workshopTime:enabled('craftWorkshopTime')}),worked:0,days:0,rp:0,researchWorked:0,complexity,
+      researchTime:Math.max(.5,2*(eng&&enabled('craftInventorSpeed')?(actor.level>=7?.5:.75):1)*(enabled('craftWorkshopTime')?WORKSHOPS[workshop][1]:1)),
+      rpGoal:complexity<0?0:Math.max(1,COMPLEXITY[complexity][0]-(enabled('craftResearchInstitute')&&researchInstitute?1:0)),
       dc:DC[level]+integer(dcAdjustment,-10,10),phase:complexity<0?'fabrication':'research',loss:0,critical:false};
     s.projects.push(p);await save(actor,s);return p;
   });
@@ -149,7 +151,7 @@ export async function workProject(actor,id,hours) {
     else if(p.phase==='fabrication'||p.phase==='refinement')p.worked=Math.min(p.phase==='refinement'?p.researchTime:p.hours,p.worked+hours);
     else if(p.phase==='payment'&&enabled('craftExtraWork')) {
       p.extraHours=(p.extraHours??0)+hours;
-      p.days=Math.min(5,Math.floor(p.extraHours/8));
+      p.days=Math.min(10,Math.floor(p.extraHours/8));
     } else throw Error('No work can be logged in this phase.');
     await save(actor,s);
   });
@@ -159,35 +161,35 @@ export async function checkProject(actor,id,{genius=false}={}) {
     const p=target(s,id);
     const promote=outcome=>{
       const day=Math.floor(Number(game.time?.worldTime??0)/86400);
-      if(genius&&outcome===2&&p.eng&&actor.level>=19&&s.geniusDay!==day){s.geniusDay=day;ui.notifications.info('Genius Inventor upgrades this success to critical success.');return 3;}
+      if(genius&&outcome===2&&p.eng&&enabled('craftInventorGenius')&&actor.level>=19&&s.geniusDay!==day){s.geniusDay=day;ui.notifications.info('Genius Inventor upgrades this success to critical success.');return 3;}
       return outcome;
     };
     if(p.phase==='research') {
       if(p.researchWorked<p.researchTime)throw Error('Complete the research hours first.');
       const outcome=await roll(actor,p.dc+COMPLEXITY[p.complexity][1],'Research: '+p.name,p.workshop);
       if(outcome===null)return;
-      p.rp=researchProgress(p.rp,promote(outcome),p.eng&&actor.level>=3);
+      p.rp=researchProgress(p.rp,promote(outcome),p.eng&&enabled('craftInventorResearch')&&actor.level>=3);
       p.researchWorked=0;if(p.rp>=p.rpGoal)p.phase='fabrication';
     } else if(p.phase==='fabrication') {
       if(p.worked<p.hours)throw Error('Complete the crafting hours first.');
       const outcome=await roll(actor,p.dc,'Fabricate: '+p.name,p.workshop);
       if(outcome===null)return;
       p.worked=0;
-      if(outcome===0)p.loss+=Math.ceil(p.retail*.025);
-      if(outcome>=2){p.critical=outcome===3;p.phase=p.complexity<0?'payment':'fieldTest';}
+      if(outcome===0&&enabled('craftFailureLoss'))p.loss+=Math.ceil(p.retail*.025);
+      if(outcome>=2){p.critical=outcome===3;p.phase=fabricationNext(p);}
     } else if(p.phase==='refinement') {
       if(p.worked<p.researchTime)throw Error('Complete the refinement hours first.');
       const outcome=await roll(actor,p.dc,'Refine: '+p.name,p.workshop);
       if(outcome===null)return;
       p.worked=0;
       if(promote(outcome)>=2)p.phase='payment';
-      else if(outcome===0)p.phase='fieldTest';
+      else if(outcome===0&&enabled('craftFieldTesting'))p.phase='fieldTest';
     } else throw Error('This project is not ready for a check.');
     await save(actor,s);
   });
 }
 export async function fieldTest(actor,id) {
-  return locked(actor,async s=>{const p=target(s,id);assertPhase(p,'fieldTest');p.phase='refinement';p.worked=0;await save(actor,s);});
+  return locked(actor,async s=>{const p=target(s,id);assertPhase(p,'fieldTest');p.phase=enabled('craftRefinement')?'refinement':'payment';p.worked=0;await save(actor,s);});
 }
 function qualitySelection(p,keys) {
   if(!enabled('craftQuality')||!p.critical||p.source.type==='consumable')return [];
@@ -201,7 +203,7 @@ export async function completeProject(actor,id,{properties=[],useCredit=true}={}
   return locked(actor,async s=>{
     const p=target(s,id);assertPhase(p,'payment');
     const selections=qualitySelection(p,properties);
-    const cost=craftCost(p.retail,p.rank,p.days,p.critical), total=cost+p.loss;
+    const cost=projectCost(p), total=cost+p.loss;
     const credit=enabled('craftSalvage')&&useCredit?Math.min(s.credit,total):0, coins=total-credit;
     const source=clone(p.source);
     // Use the module's actual paid cost for provenance; PF2e's ordinary sell action is not intercepted.
@@ -227,7 +229,7 @@ export async function completeProject(actor,id,{properties=[],useCredit=true}={}
 }
 export async function salvage(actor,itemId) {
   return locked(actor,async s=>{
-    if(!enabled('craftSalvage'))throw Error('Salvaging is disabled.');
+    if(!enabled('craftSalvageItems'))throw Error('Equipment salvaging is disabled.');
     const item=actor.items.get(itemId);if(!item)throw Error('Item not found.');
     checkItem(actor,item);
     if(item.getFlag(MODULE_ID,'prototypeHost')||actor.items.some(i=>i.getFlag(MODULE_ID,'prototypeHost')===itemId))throw Error('Uninstall prototypes before salvaging.');
@@ -242,11 +244,11 @@ export async function salvage(actor,itemId) {
   });
 }
 export async function awardMaterials(actor,cp) {
-  return locked(actor,async s=>{if(!enabled('craftSalvage'))throw Error('Salvaging is disabled.');s.credit+=integer(cp,0,100000000);await save(actor,s);});
+  return locked(actor,async s=>{if(!enabled('craftHarvesting'))throw Error('Harvesting is disabled.');s.credit+=integer(cp,0,100000000);await save(actor,s);});
 }
 export async function learnFormula(actor,uuid) {
   return locked(actor,async s=>{
-    if(!enabled('craftResearch'))throw Error('Research is disabled.');
+    if(!enabled('craftReverseEngineering'))throw Error('Reverse engineering is disabled.');
     const item=await fromUuid(uuid);
     if(!item||item.actor)throw Error('Select a world or compendium item.');
     checkItem(actor,item);
@@ -259,7 +261,7 @@ export const prototypeSlots=level=>level>=15?3:level>=7?2:1;
 const prototypeSlugs=CATALOG.slice(0,5).map(c=>c[0]);
 export async function installPrototype(actor,prototypeId,hostId) {
   return locked(actor,async ()=>{
-    if(!inventor(actor))throw Error('Inventor benefits are disabled or actor is not an Inventor.');
+    if(!inventor(actor)||!enabled('craftInventorSlots'))throw Error('Prototype slots are disabled or actor is not an Inventor.');
     const prototype=actor.items.get(prototypeId),host=actor.items.get(hostId);
     if(!prototype||!host||prototypeId===hostId||!physicalTypes.includes(host.type))throw Error('Select a distinct owned equipment host.');
     const slug=prototype.getFlag(MODULE_ID,'craftCatalogSlug');
@@ -318,31 +320,33 @@ export async function openAdvancedCrafting(actor) {
   if(!enabled('advancedCrafting')||!actor?.isOwner||actor.type!=='character')return;
   while(enabled('advancedCrafting')){
     const s=getState(actor), list=s.projects.filter(p=>p.phase!=='complete');
-    const rows=list.map(p=>'<li><strong>'+esc(p.name)+'</strong> ×'+p.quantity+' — '+esc(p.phase)+'; '+p.worked+'/'+p.hours+' h; RP '+p.rp+'/'+p.rpGoal+'; research '+p.researchWorked+'/'+p.researchTime+' h; estimate '+gp(craftCost(p.retail,p.rank,p.days,p.critical)+p.loss)+'</li>').join('');
+    const rows=list.map(p=>'<li><strong>'+esc(p.name)+'</strong> ×'+p.quantity+' — '+esc(p.phase)+'; '+p.worked+'/'+p.hours+' h; RP '+p.rp+'/'+p.rpGoal+'; research '+p.researchWorked+'/'+p.researchTime+' h; estimate '+gp(projectCost(p)+p.loss)+'</li>').join('');
     const mounted=actor.items.filter(i=>i.getFlag(MODULE_ID,'prototypeHost')).map(i=>esc(i.name)+' → '+esc(actor.items.get(i.getFlag(MODULE_ID,'prototypeHost'))?.name??'missing host')).join('; ');
-    const base=(inventor(actor)?'<p>Prototype slots: '+prototypeSlots(actor.level)+'; installed: '+(mounted||'none')+'</p>':'')+'<p>Material credit: '+gp(s.credit)+' | Completed projects: '+s.projects.filter(p=>p.phase==='complete').length+' | Known designs: '+s.designs.length+'</p><ul>'+rows+'</ul>';
+    const base=(inventor(actor)&&enabled('craftInventorSlots')?'<p>Prototype slots: '+prototypeSlots(actor.level)+'; installed: '+(mounted||'none')+'</p>':'')+'<p>Material credit: '+gp(s.credit)+' | Completed projects: '+s.projects.filter(p=>p.phase==='complete').length+' | Known designs: '+s.designs.length+'</p><ul>'+rows+'</ul>';
     if(!game.user.isGM){await ask('Advanced Crafting — '+actor.name,base+'<p>Ask the GM to approve and advance projects.</p>',[['close','Close']]);return;}
     const buttons=[['start','New project'],['work','Log hours'],['check','Roll check'],['field','Approve field test'],['finish','Complete'],['cancelProject','Cancel project'],['close','Close']];
-    if(enabled('craftSalvage'))buttons.splice(-1,0,['salvage','Salvage'],['materials','Award materials']);
-    if(enabled('craftResearch'))buttons.splice(-1,0,['formula','Reverse engineer']);
+    if(enabled('craftSalvageItems'))buttons.splice(-1,0,['salvage','Salvage']);
+    if(enabled('craftHarvesting'))buttons.splice(-1,0,['materials','Award materials']);
+    if(enabled('craftReverseEngineering'))buttons.splice(-1,0,['formula','Reverse engineer']);
     if(enabled('craftCatalog'))buttons.splice(-1,0,['catalog','Import homebrew items']);
-    if(inventor(actor))buttons.splice(-1,0,['install','Install prototype'],['uninstall','Uninstall prototype']);
-    const a=await ask('Advanced Crafting — '+actor.name,base+select('id','Project',list.map(p=>[p.id,p.name+' — '+p.phase]))+input('hours','Work hours','number','2')+(inventor(actor)&&actor.level>=19?checkbox('genius','Use Genius Inventor if this research/refinement succeeds'):'') ,buttons);
+    if(inventor(actor)&&enabled('craftInventorSlots'))buttons.splice(-1,0,['install','Install prototype']);
+    if(mounted)buttons.splice(-1,0,['uninstall','Uninstall prototype']);
+    const a=await ask('Advanced Crafting — '+actor.name,base+select('id','Project',list.map(p=>[p.id,p.name+' — '+p.phase]))+input('hours','Work hours','number','2')+(inventor(actor)&&enabled('craftInventorGenius')&&actor.level>=19?checkbox('genius','Use Genius Inventor if this research/refinement succeeds'):'') ,buttons);
     if(!a||a.action==='close')return;
     try{
       if(a.action==='start'){
         const b=await ask('Approve crafting project',input('uuid','World / compendium item UUID')+input('quantity','Quantity','number','1')+checkbox('formula','Known formula')+
           select('workshop','Workshop',WORKSHOPS.map((_,i)=>[i,['Portable toolkit','Standard','Specialized','Advanced','Masterwork','Legendary'][i]]))+
-          input('dcAdjustment','DC adjustment','number','0')+select('complexity','Project type',[[-1,'Fabrication'],...[1,3,5,8,12].map((n,i)=>[i,'Invention — '+n+' RP'])])+
-          checkbox('researchInstitute','Research institute')+checkbox('approved','I verified access, feats, tools, batch size and requirements'),[['approve','Start'],['cancel','Cancel']]);
+          input('dcAdjustment','DC adjustment','number','0')+select('complexity','Project type',[[-1,'Fabrication'],...(enabled('craftResearch')?[1,3,5,8,12].map((n,i)=>[i,'Invention — '+n+' RP']):[])])+
+          (enabled('craftResearchInstitute')?checkbox('researchInstitute','Research institute'):'')+checkbox('approved','I verified access, feats, tools, batch size and requirements'),[['approve','Start'],['cancel','Cancel']]);
         if(b?.action==='approve'&&b.approved)await startProject(actor,b);
       } else if(a.action==='work')await workProject(actor,a.id,a.hours);
       else if(a.action==='check')await checkProject(actor,a.id,{genius:a.genius});
       else if(a.action==='field')await fieldTest(actor,a.id);
       else if(a.action==='finish'){
         const p=target(s,a.id);assertPhase(p,'payment');
-        const b=await ask('Complete '+p.name,'<p>Total: '+gp(craftCost(p.retail,p.rank,p.days,p.critical)+p.loss)+'</p>'+
-          checkbox('useCredit','Use material credit first')+
+        const b=await ask('Complete '+p.name,'<p>Total: '+gp(projectCost(p)+p.loss)+'</p>'+
+          (enabled('craftSalvage')?checkbox('useCredit','Use material credit first'):'')+
           (p.critical&&enabled('craftQuality')?select('quality1','Property 1',[['','None'],...QUALITY.filter(q=>q[1]<=p.rank).map(q=>[q[0],q[0]])])+select('quality2','Property 2',[['','None'],...QUALITY.filter(q=>q[1]<=p.rank).map(q=>[q[0],q[0]])]):''),
           [['pay','Pay and create item'],['cancel','Cancel']]);
         if(b?.action==='pay')await completeProject(actor,a.id,{properties:[b.quality1,b.quality2].filter(Boolean),useCredit:b.useCredit});

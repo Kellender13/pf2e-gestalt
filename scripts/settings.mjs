@@ -83,6 +83,10 @@ export function groupSettingsUI(html) {
       if(!row)continue;
       first??=row;
       row.classList.toggle('gestalt-setting-child',Boolean(entry.parent));
+      if(entry.parent) {
+        const parent=definitions.get(entry.parent);
+        row.title='Requires '+(parent?.name??entry.parent);
+      }
     }
     if(!first)continue;
     const heading=document.createElement('h3');
@@ -90,6 +94,14 @@ export function groupSettingsUI(html) {
     heading.dataset.gestaltSettingsHeading='true';
     heading.textContent=group.title;
     first.before(heading);
+    if(group.title==='Advanced Crafting & Invention') {
+      const subgroups={"craftProficiencyPricing":"Costs & Discounts","craftAccelerated":"Crafting Time & Risk","craftQuality":"Quality & Research","craftInventor":"Inventor Class Benefits","craftSalvage":"Materials & Salvaging","craftWorkshops":"Workshops","craftCatalog":"Homebrew Catalog"};
+      for(const [key,label] of Object.entries(subgroups)) {
+        const row=root.querySelector('[name="'+MODULE_ID+'.'+key+'"]')?.closest('.form-group');
+        if(!row)continue;
+        const sub=document.createElement('h4');sub.className='gestalt-settings-subheading';sub.dataset.gestaltSettingsHeading='true';sub.textContent=label;row.before(sub);
+      }
+    }
   }
 }
 export function moduleEnabled() {

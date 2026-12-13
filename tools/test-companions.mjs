@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {activeCompanionItem,companionModifierOptions,adjustCompanionRules,bardingSlotCount} from '../scripts/companions.mjs';
+import {activeCompanionItem,companionModifierOptions,adjustCompanionRules,bardingSlotCount,bypassCompanionRestriction,bardingPropertyRules,hasCompanionTrait} from '../scripts/companions.mjs';
 
 const tagged=(type='weapon')=>({type,isEquipped:true,isInvested:true,system:{traits:{value:['companion'],otherTags:[]},runes:{potency:2}}});
 const rule=()=>({key:'AdjustModifier',predicate:['bonus:type:item'],selectors:['attack','damage','skill-check','saving-throw'],suppress:true});
@@ -8,15 +8,6 @@ const cap=()=>({key:'AdjustModifier',predicate:['bonus:type:item'],selectors:['a
 const actorClass=(actor,slug='animal-companion')=>({type:'class',slug,actor});
 const mark='pf2e-gestalt:companion-source';
 const source='pf2e-gestalt:modifier-source';
-
-function matches(p,opts) {
-  if(typeof p==='string')return opts.includes(p);
-  if(p.and)return p.and.every(x=>matches(x,opts));
-  if(p.nor)return !p.nor.some(x=>matches(x,opts));
-  if(p.not)return !matches(p.not,opts);
-  throw Error('Unexpected predicate');
-}
-const applies=(r,options)=>r.predicate.every(p=>matches(p,['bonus:type:item',...options]));
 
 test('companion item requires equipped and invested where applicable',()=>{
   const item=tagged();assert.equal(activeCompanionItem(item),true);
@@ -34,28 +25,40 @@ test('source attribution is per modifier and preserves item type',()=>{
   assert.deepEqual(companionModifierOptions({type:'item',source:'missing'},base,()=>null),[...base,source]);
   assert.deepEqual(companionModifierOptions({type:'item',rule:{item:{type:'effect',grantedBy:item}}},base),[...base,source,mark]);
 });
-test('only qualifying companion class restrictions bypass source-tagged bonuses',()=>{
-  const r=rule(),other={...rule(),predicate:['bonus:type:status']};
-  adjustCompanionRules(actorClass({}),[r,other]);
-  assert.equal(applies(r,[source,mark]),false);
-  assert.equal(applies(r,[source]),true);
-  assert.equal(applies(r,[]),true);
-  assert.equal(other.predicate.length,1);
-  const ordinary=rule();adjustCompanionRules(actorClass({},'fighter'),[ordinary]);assert.equal(ordinary.predicate.length,1);
+test('companion restrictions inspect live armor at modifier evaluation time',()=>{
+  const armor={...tagged('armor'),slug:'heavy-barding',system:{category:'heavy-barding',traits:{value:[]}}};
+  const actor={wornArmor:null,synthetics:{modifierAdjustments:{}}};
+  const r={...rule(),beforePrepareData(){const adjustment={test:()=>true};for(const key of this.selectors)actor.synthetics.modifierAdjustments[key]=[adjustment];}};
+  const c={...cap(),beforePrepareData(){actor.synthetics.modifierAdjustments.ac=[{test:()=>true}];}};
+  adjustCompanionRules(actorClass(actor),[r,c],()=>({companion:false,barding:true}));
+  r.beforePrepareData();c.beforePrepareData();
+  const save=actor.synthetics.modifierAdjustments['saving-throw'][0],ac=actor.synthetics.modifierAdjustments.ac[0];
+  assert.equal(save.test(['bonus:slug:resilient']),true);
+  actor.wornArmor=armor;
+  assert.equal(save.test(['bonus:slug:resilient']),false);
+  assert.equal(ac.test(['bonus:slug:heavy-barding']),false);
+  assert.equal(save.test([source,'bonus:slug:resilient']),true);
+  assert.equal(save.test(['bonus:slug:other']),true);
+  armor.isInvested=false;assert.equal(save.test(['bonus:slug:resilient']),true);
 });
-test('native handwrap potency and armor exceptions are narrow',()=>{
-  const armor={...tagged('armor'),slug:'heavy-barding'}, wraps={...tagged(),category:'unarmed'};
+test('handwrap potency and source exceptions remain narrow',()=>{
+  const wraps={...tagged(),category:'unarmed'};
   wraps.system.traits.otherTags=['handwraps-of-mighty-blows'];
-  const r=rule(),c=cap();
-  adjustCompanionRules(actorClass({wornArmor:armor,itemTypes:{weapon:[wraps]}}),[r,c]);
-  assert.equal(applies(r,['bonus:slug:weapon-potency','item:category:unarmed','bonus:value:2']),false);
-  assert.equal(applies(r,['bonus:slug:weapon-potency','item:category:unarmed','bonus:value:3']),true);
-  assert.equal(applies(r,[source,'bonus:slug:weapon-potency','item:category:unarmed','bonus:value:2']),true);
-  assert.equal(applies(r,['bonus:slug:resilient']),false);
-  assert.equal(applies(c,['bonus:slug:heavy-barding']),false);
-  assert.equal(applies(c,['bonus:slug:other-armor']),true);
-  assert.equal(applies(c,[source,'bonus:slug:heavy-barding']),true);
-  assert.equal(applies(r,['bonus:slug:unrelated','item:trait:companion']),true);
+  const actor={itemTypes:{weapon:[wraps]}},enabled={companion:true,barding:false};
+  const check=options=>bypassCompanionRestriction(actor,options,['attack'],false,enabled);
+  assert.equal(check([source,mark]),true);
+  assert.equal(check(['bonus:slug:weapon-potency','item:category:unarmed','bonus:value:2']),true);
+  assert.equal(check(['bonus:slug:weapon-potency','item:category:unarmed','bonus:value:3']),false);
+  assert.equal(check([source,'bonus:slug:weapon-potency','item:category:unarmed','bonus:value:2']),false);
+  assert.equal(check(['bonus:slug:unrelated','item:trait:companion']),false);
+  assert.equal(hasCompanionTrait({flags:{'pf2e-gestalt':{companion:true}}}),true);
+});
+test('barding property automation uses native item bonuses and resistance rules',()=>{
+  const rules=bardingPropertyRules(['greaterShadow','slick','greaterFireResistant','fortification']);
+  assert.equal(rules.length,3);
+  assert.equal(rules[0].value,2);assert.equal(rules[0].type,'item');
+  assert.deepEqual(rules[1].predicate,[{or:['action:escape','action:squeeze']}]);
+  assert.deepEqual(rules[2],{key:'Resistance',type:'fire',value:10});
 });
 test('native slot count honors potency, orichalcum and ABP',()=>{
   assert.equal(bardingSlotCount(0,null),0);

@@ -1,5 +1,5 @@
-import { adjustCompanionRules } from './companions.mjs';
-import { companionItemsEnabled } from './settings.mjs';
+import { adjustCompanionRules, addBardingPropertyRules } from './companions.mjs';
+import { companionItemsEnabled, bardingRunesEnabled } from './settings.mjs';
 import { saveRelic } from './relic-presentation.mjs';
 import { MODULE_ID } from './constants.mjs';
 import { relicsEnabled } from './settings.mjs';
@@ -119,7 +119,8 @@ export function registerRelics() {
     registerLibWrapper('CONFIG.Item.documentClass.prototype.prepareRuleElements',function(wrapped,...args){
       if (giftConfig(this) && (!relicsEnabled() || !isGiftActive(this.actor,this))) return (this.rules=[]);
       const rules=wrapped(...args);
-      return companionItemsEnabled() ? adjustCompanionRules(this,rules) : rules;
+      if (companionItemsEnabled() || bardingRunesEnabled()) adjustCompanionRules(this,rules);
+      return addBardingPropertyRules(this,rules,args[0]);
     },'MIXED'),
     registerLibWrapper('CONFIG.Item.documentClass.prototype.toMessage',function(wrapped,...args){
       if (giftConfig(this) && (!relicsEnabled() || !isGiftActive(this.actor,this))) {

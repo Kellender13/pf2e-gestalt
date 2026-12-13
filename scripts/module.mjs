@@ -16,7 +16,7 @@ import { registerMismatchWarning } from "./mismatch.mjs";
 import { registerClassChoices } from "./class-choices.mjs";
 
 const status = { ready: false, errors: [], target: "Foundry 14 / PF2e 8.7.0–8.7.2" };
-Hooks.once("init", registerSettings);
+Hooks.once("init", () => { registerSettings(); registerCompanionTraits(); });
 Hooks.once("setup", () => {
   const fail = (message) => { status.errors.push(message); console.error(`${MODULE_ID} | ${message}`); };
   if (game.system.id !== "pf2e" || !["8.7.0", "8.7.1", "8.7.2"].includes(game.system.version) || Number(game.release.generation) !== 14) {
@@ -47,6 +47,7 @@ Hooks.once("setup", () => {
   status.ready = true;
 });
 Hooks.once("ready", () => {
+  if(status.ready) registerCompanionTraits();
   game.modules.get(MODULE_ID).api = {
     openSecondClassBoost, openRelics, syncRelics, relicCatalog, installPathmuncherBridge,
     armSecondClass, clearArm, buildSections, syncSecondaryClassFeatures,

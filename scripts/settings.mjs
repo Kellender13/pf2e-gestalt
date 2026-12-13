@@ -8,7 +8,7 @@ export function registerSettings() {
   });
   for (const [key, name, hint] of [
     ["companionItems", "Enable Enhanced Companion Equipment", "Allow the native Companion trait on weapons and other physical items; exempt eligible equipped Companion items from companion class item-bonus suppression and AC caps."],
-    ["bardingRunes", "Allow Runes on Barding", "Show armor rune controls on light and heavy barding. Independent of Enhanced Companion Equipment; normal companion bonus restrictions still apply unless that option is enabled and the item is tagged."],
+    ["bardingRunes", "Allow Runes on Barding", "Show armor rune controls on light and heavy barding. Independent of Enhanced Companion Equipment; equipped and invested barding receives its native fundamental and supported passive property rune benefits."],
     ["relics", "Enable Relic Manager", "GM tools for relics configured on individual physical items. Uses PF2e Relics plus two Forge supplements from PF2e. Gifts are imported only on explicit Add/Sync."],
     ["ancestryParagon", "Enable Ancestry Paragon", "Two ancestry feats at level 1, then one at every odd level. Independent of Dual Class."],
     ["skillParagon", "Enable Skill Paragon (Starfinder variant)", "Choose a skill on each character. Automates proficiency and qualifying core common general skill feats; special prerequisites and replacement benefits need review."]

@@ -1,5 +1,13 @@
 # Changes
 
+## 1.0.4 — 2026-12-13
+
+- Re-evaluate companion class restrictions at modifier test time instead of capturing armor state during early preparation.
+- Apply native barding fundamental rune exceptions independently of Enhanced Companion Equipment; add explicit investment control.
+- Add Companion checkbox with a persistent fallback flag and refresh native trait registration at init/setup/ready.
+- Automate Shadow, Slick and elemental resistance armor property runes; unsupported properties remain manual.
+- Add regressions for late armor state, source isolation and passive rune mapping. Live validation pending.
+
 ## 1.0.3 — 2026-12-13
 
 - Add independent opt-in Enhanced Companion Equipment and Barding Runes settings.

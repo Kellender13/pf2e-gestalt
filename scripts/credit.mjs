@@ -8,10 +8,24 @@ const read=a=>structuredClone(a.getFlag(MODULE_ID,'craftProjects')??{credit:0,pr
 const save=(a,s)=>a.setFlag(MODULE_ID,'craftProjects',s);
 const gp=n=>(n/100).toFixed(2)+' gp';
 const escapeHtml=s=>foundry.utils.escapeHTML(String(s));
+// Use provenance rather than a name match. The separate Armaments pack is excluded.
+export function materialUnit(item){
+  const own=item.getFlag?.(MODULE_ID,'materialCP');
+  if(own!=null)return own;
+  if(item.type!=='treasure'||item.isCurrency||item.system?.temporary||item.system?.stackGroup==='coins')return 0;
+  if(!game.modules?.get('kctg-2e')?.active||!enabled('krisTradeGoods'))return 0;
+  const source=item._stats?.compendiumSource??item.sourceId??item.flags?.core?.sourceId??item.uuid;
+  if(!/^Compendium\.kctg-2e\.kctg-2e\.(?:Item\.)?[a-zA-Z0-9]{16}$/.test(source))return 0;
+  const price=item.price??item.system?.price;
+  const value=price?.value,per=price?.per??1;
+  if(!value||!Number.isSafeInteger(per)||per<1)return 0;
+  const cp=value.copperValue??((value.pp??0)*1000+(value.gp??0)*100+(value.sp??0)*10+Number(value.cp??0));
+  return Number.isSafeInteger(cp)&&cp>0?Math.floor(cp/per):0;
+}
 // Value follows the actual embedded items. No grant on create or sale hooks.
 function stock(actor){
   return Array.from(actor.items?.values?.()??[]).filter(i=>i.type==='treasure'&&!i.isCurrency&&!i.system?.temporary)
-    .map(item=>({item,unit:item.getFlag(MODULE_ID,'materialCP'),qty:item.quantity}))
+    .map(item=>({item,unit:materialUnit(item),qty:item.quantity}))
     .filter(r=>Number.isSafeInteger(r.unit)&&r.unit>0&&Number.isSafeInteger(r.qty)&&r.qty>0)
     .sort((a,b)=>a.unit-b.unit||a.item.id.localeCompare(b.item.id));
 }
@@ -42,7 +56,7 @@ export async function consumeStock(actor,plan){
   try{
     for(const {item,qty,take,unit} of plan.rows){
       const live=actor.items.get(item.id);
-      if(!live||live.quantity!==qty||live.getFlag(MODULE_ID,'materialCP')!==unit)throw Error('Material stack changed.');
+      if(!live||live.quantity!==qty||materialUnit(live)!==unit)throw Error('Material stack changed.');
       if(take===qty){
         const original=live.toObject();
         await live.delete();
@@ -89,8 +103,8 @@ async function openBalance(actor){
   if(!game.user.isGM)return foundry.applications.api.DialogV2.prompt({window:{title:'Crafting Credit'},content,ok:{label:'Close'}});
   const data=await foundry.applications.api.DialogV2.wait({window:{title:'Crafting Credit'},rejectClose:false,
     content:content+'<label>Source <select name="source"><option>Foraging</option><option>Found materials</option><option>Salvage</option><option>Harvesting</option></select></label><label>Value in gp <input name="value" type="number" min="0.01" step="0.01" required></label>',
-    buttons:[{action:'cancel',label:'Cancel',callback:()=>null},{action:'award',label:'Award credit',callback:(_,b)=>new FormData(b.form)}]});
-  if(data)await awardCredit(actor,Math.round(Number(data.get('value'))*100),data.get('source'));
+    buttons:[{action:'cancel',label:'Cancel',callback:()=>null},{action:'award',label:'Award credit',callback:(_,b)=>({value:b.form.elements.namedItem('value').value,source:b.form.elements.namedItem('source').value})}]});
+  if(data)await awardCredit(actor,Math.round(Number(data.value)*100),data.source);
 }
 function craftPrice(actor,item,qty,half){
   const price=actor.inventory.coins.constructor.fromPrice(item.price,qty);
@@ -99,7 +113,7 @@ function craftPrice(actor,item,qty,half){
 export async function payCard(actor,item,qty,half,total,amount,expected){
   return exclusive(actor,async s=>{
     if(!Number.isSafeInteger(qty)||qty<1||!amount||craftPrice(actor,item,qty,half)!==total)throw Error('Reopen the card to check the price.');
-    if(item.getFlag?.(MODULE_ID,'materialCP'))throw Error('Crafting currency cannot be manufactured.');
+    if(materialUnit(item))throw Error('Crafting currency cannot be manufactured.');
     const bill=creditSplit(total,balanceOf(actor,s),amount);
     const plan=planCredit(actor,s,amount);
     if(expected&&expected!==plan.key)throw Error('Credit changed. Review payment again.');
@@ -148,10 +162,30 @@ async function checkout(actor,card,half){
     await payCard(actor,item,qty,half,total,result,plan.key);
 }
 const report=e=>ui.notifications.error(e.message);
+export function mountCraftingCredit(actor,root){
+  const pane=root.querySelector('.crafting-pane, .tab[data-tab="crafting"], section[data-tab="crafting"], [role="tabpanel"][data-tab="crafting"]');
+  if(!pane)return;
+  let panel=pane.querySelector('.hbr-credit-panel');
+  if(!active(actor)){panel?.remove();return;}
+  const ledger=read(actor),total=balanceOf(actor,ledger);
+  if(!panel){
+    panel=document.createElement('div');
+    panel.className='hbr-credit-panel';
+    panel.innerHTML='<div><strong></strong><small></small></div><button type="button"></button>';
+    pane.prepend(panel);
+  }
+  panel.querySelector('strong').textContent='Crafting Credit · '+gp(total);
+  panel.querySelector('small').textContent='Stored '+gp(ledger.credit)+' · Materials '+gp(total-ledger.credit);
+  const action=panel.querySelector('button');
+  action.textContent=game.user.isGM?'Manage credit':'View materials';
+  action.onclick=event=>{event.stopPropagation();openBalance(actor).catch(report);};
+}
 export function registerCreditHooks(){
-  for(const hook of ['renderActorSheetPF2e','renderCharacterSheetPF2e'])Hooks.on(hook,(sheet,element)=>{
-    const root=element instanceof HTMLElement?element:element?.[0],actor=sheet.actor;
-    if(!active(actor)||!root||root.querySelector('.gestalt-credit'))return;
+  for(const hook of ['renderActorSheet','renderActorSheetPF2e','renderCharacterSheetPF2e'])Hooks.on(hook,(sheet,element)=>{
+    const root=element instanceof HTMLElement?element:element?.[0],actor=sheet.actor??sheet.document;
+    if(!root||actor?.type!=='character')return;
+    mountCraftingCredit(actor,root);
+    if(!active(actor)||root.querySelector('.gestalt-credit'))return;
     const controls=variantControls(root);if(!controls)return;
     const button=document.createElement('button');
     button.type='button';button.className='gestalt-credit';

@@ -23,7 +23,8 @@ export const SETTINGS_GROUPS=[
     n('relicGiftSchedule','Gift Unlock Schedule','Comma-separated level:tier pairs (minor, major, grand).',String,'1:minor,5:minor,9:major,13:major,17:grand')
   ]},
   {title:'Crafting Credit',entries:[
-    b('craftSalvage','Enable Crafting Credit','Count Crafting Materials treasure and stored credit. Selling materials removes their credit. Salvage pays credit instead of stored parts. GM awards foraging and found materials. Apply credit optionally on Craft cards.')
+    b('craftSalvage','Enable Crafting Credit','Show the balance on the Crafting tab. Count Crafting Materials treasure and stored credit. Selling materials removes their credit. Salvage pays credit instead of stored parts. GM awards foraging and found materials. Apply credit optionally on Craft cards.'),
+    b('krisTradeGoods',"Use Kris's Compendium of Trade Goods","With the PF2e edition active, priced treasure from Trade Goods counts toward Crafting Credit at its listed unit value. Armaments are excluded.",false,'craftSalvage')
   ]},
   {title:'Salvage',entries:[
     b('salvageEnabled','Enable Salvage','GM character sheet tool with independent material balances, recipes and history. No crafting rules required.')
@@ -58,6 +59,7 @@ export const SETTINGS_GROUPS=[
     b('craftCatalog','Homebrew Items & Tools','Allow import of generic inventions, components and tools into World Items.')
   ]},
   {title:'Integrations',entries:[
+    b('worldHandbook','Maintain World Handbook','A GM refreshes the world journal on upgrade. New guides are readable by players. Custom pages are preserved.',true),
     b('pathmuncherBridge','Pathmuncher Compatibility (2.0.1)','Preserve managed variant items and choices on reimport. Other versions remain gated.')
   ]}
 ];

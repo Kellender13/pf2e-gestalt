@@ -5,12 +5,15 @@
   "description": "Dev tooling only. The module version lives in module.json.",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "eslint": "^10.9.1"
+    "@foundryvtt/foundryvtt-cli": "3.0.5",
+    "eslint": "^10.9.1",
+    "pdfkit": "0.17.2",
+    "sharp": "0.34.5"
   },
   "scripts": {
     "lint": "eslint .",
     "check-lang": "node tools/check-lang.mjs",
     "check-imports": "node tools/check-imports.mjs",
-    "test": "node tools/check-imports.mjs && node tools/test-reorder.mjs && node tools/test-fold.mjs && node --test tools/test-gestalt.mjs tools/test-paragon.mjs tools/test-relics.mjs tools/test-pathmuncher.mjs tools/test-pathmuncher-dual.mjs tools/test-startup.mjs tools/test-relic-presentation.mjs tools/test-relic-render.mjs tools/test-relic-permissions.mjs tools/test-companions.mjs tools/test-crafting.mjs tools/test-advanced-crafting.mjs tests/credit.mjs tests/salvage-database.mjs tests/workshops.mjs"
+    "test": "node tools/check-imports.mjs && node tools/test-reorder.mjs && node tools/test-fold.mjs && node --test tools/test-gestalt.mjs tools/test-paragon.mjs tools/test-relics.mjs tools/test-pathmuncher.mjs tools/test-pathmuncher-dual.mjs tools/test-startup.mjs tools/test-relic-presentation.mjs tools/test-relic-render.mjs tools/test-relic-permissions.mjs tools/test-companions.mjs tools/test-crafting.mjs tools/test-advanced-crafting.mjs tests/credit.mjs tests/salvage-database.mjs tests/workshops.mjs tests/trade-goods.mjs"
   }
 }

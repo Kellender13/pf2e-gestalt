@@ -1,5 +1,13 @@
 # PF2E Homebrew Rules
 
+## 1.4.0 — Material recipes and player salvage
+
+Owners can right-click inventory gear or choose Salvage on the Crafting tab. A Reclamation Station in the active workshop is selected automatically. GMs can require approval in chat. Resolved rolls destroy the selected quantity, even on a critical failure.
+
+Material recipes lists crafting inputs and salvage yields. The GM can adjust up to three materials and their shares by value. Enable Require Crafting Materials for paid Craft cards and advanced projects. Matching materials reduce the bill before optional credit and coins.
+
+Crafting Materials includes 49 illustrated goods, including universal 1 cp stock. Item-backed awards and salvage create inventory goods. With Kris’s PF2e Trade Goods enabled, compatible goods use their own prices and artwork. Keep a backup and test in a copied world.
+
 ## 1.3.3 — Active Workshop
 
 Enable Workshop Boards & Scenes and leave Active Workshop on Crafting Tab enabled. Each character owner can select a standalone board or None on the Crafting tab. No project ledger or GM approval is needed for standard rolls.
@@ -30,7 +38,7 @@ Formerly PF2e Gestalt. The internal module ID (`pf2e-gestalt`), installation man
 
 Dual Class, Ancestry Paragon, Skill Paragon, and item-based relic management for Pathfinder Second Edition in Foundry VTT.
 
-Version **1.3.3**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
+Version **1.4.0**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
 
 ## Requirements
 
@@ -159,27 +167,15 @@ Maintained by Chris Marino. Derived from Brianthas / Bryan H's [Dual Class Items
 Independent community module; not an official PF2e system or upstream release. PF2e Relics and the PF2e system supply referenced game content and retain their own licenses.
 
 
-## Optional Crafting Credit
+## Salvage, materials and credit
 
-Enable Crafting Credit in world settings independently of Salvage and Advanced Crafting. The character sheet shows the balance in gp equivalents. It is stored in whole copper units in the existing project credit field, separate from coins. Disabling the rule preserves the balance.
-
-- A GM can open the sheet balance to award the assessed value of foraged or found materials, manual salvage or harvesting. Record a find once. The award does not remove an inventory item or infer its value from a roll.
-- With Salvage enabled, newly salvaged value goes directly to credit. Existing stored parts remain separate. Automatic salvage does not require a second award.
-- On successful paid PF2e Craft cards, the original coin buttons remain available. Choose Apply credit next to the desired payment, adjust the gp amount, then review and confirm. For example, applying 6 gp to a 10 gp cost takes 4 gp from coins. Items requiring spell selection still use native payment.
-- Advanced project payment cards go to GMs. Credit is optional after discounts. The project dialog also accepts a credit amount in copper. Receipts go to active owners and GMs.
-- Only one operator should settle a payment at a time. Clients do not share a transaction lock. Test on a copied world before deployment.
-
-Run `node tests/credit.mjs` and `node tests/salvage-database.mjs` for simulated payments and salvage.
-
-## Crafting Materials
-
-Open Compendium Packs → PF2E Homebrew Rules → Crafting Materials. Drag a stack into a character’s inventory. Each of the 48 treasure entries lists the market price and Crafting Credit **per unit**. The eight folders cover metals, natural fibers and wood, hides and textiles, stone and glass, alchemy and foraging, mechanisms, magical supplies and gems.
-
-With Crafting Credit enabled, two Steel Billets worth 1 GP each add 2 GP of available credit without adding coins. Selling one removes 1 GP of credit and the merchant handles the agreed price in money. A discounted sale still removes the entire unit’s credit. Dropping or transferring an item does not mint coins. **Sell All Treasure includes materials.** Set aside anything you want to keep before using it.
-
-When you choose credit, stored credit is used first, then lower-value materials. The confirmation lists stacks to consume. Spending 0.60 GP from one 1 GP billet leaves 0.40 GP in stored credit. Only physical units can be sold. Direct credit awards and salvage deposits are already stored credit. To award sellable materials, give compendium items instead of also awarding credit. Material stock does not qualify for a second salvage payout.
-
-For maintainers, install @foundryvtt/foundryvtt-cli 3.0.5 as a temporary build dependency and run node tools/build-materials.mjs from the repository root to regenerate and round-trip the pack. The release builder uses the checked-in database.
+- Enable Salvage allows character owners to right-click gear or use Crafting → Salvage. Shift-right-click bypasses the module menu. Unequip gear, remove attachments and empty containers first. Reclamation Stations give +1 or +2 beside an Organized Tool Rack. The GM can enable Require GM Approval for Salvage. The active GM reviews the whispered request and rolls on behalf of the character.
+- Crafting → Material recipes searches the installed PF2e equipment pack by item or material. The GM can edit ingredient percentages and salvage rates under Manage recipes. These are homebrew estimates. Recipe weights represent value, with copper rounding assigned to the primary ingredient.
+- Recover Inventory Materials defaults on when Salvage is enabled. With Enable Crafting Credit and Item-backed Crafting Credit on, new awards, salvage and credit change are physical goods. GMs can convert older stored credit through Manage credit. Selling or transferring stock removes the corresponding credit. Sell All Treasure includes materials.
+- Require Crafting Materials is a separate opt-in setting. Paid Craft cards and advanced project payments reserve half the listed value, capped at the amount due. Matching stock is used first, then Generic Crafting Material at 1 cp per unit. Missing ingredients block payment. The remaining bill can use optional credit, then coins. A 20 GP plate recipe requires 8 GP of metal, 1.5 GP of leather and 0.5 GP of padding. At full price this leaves 10 GP to pay.
+- The requirement covers paid crafting and advanced projects. Free crafting and special abilities are unchanged. For wands or scrolls use a template with its spell already selected. Close old payment dialogs before upgrading and have one user settle a transaction at a time.
+- Kris’s Trade Goods is optional. Enable the PF2e version and the corresponding credit integration. Choose Material recipes → Kris’s Trade Goods to find compatible equivalents and open original goods. Unmatched eligible treasure has credit value only. Armaments and currency are excluded. Salvage uses available whole trade goods and fills the balance with module materials. Disabling the integration stops recognizing the third-party goods until re-enabled.
+- The release build regenerates the material compendium with Foundry core icon links and verifies its item values. Run npm test and the release builder after changing recipes.
 
 ## Optional Kingmaker settlement workshops
 

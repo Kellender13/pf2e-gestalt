@@ -1,3 +1,6 @@
+import {tradeKind,unitCP} from './trade-materials.mjs';
+import {recipeFor} from './salvage.mjs';
+import {GENERIC,catalog,portions,requirement,describeParts,sources,grantStock} from './materials.mjs';
 import { MODULE_ID } from './constants.mjs';
 import { settingActive as enabled } from './settings.mjs';
 import { variantControls } from './sheet-controls.mjs';
@@ -16,11 +19,8 @@ export function materialUnit(item){
   if(!game.modules?.get('kctg-2e')?.active||!enabled('krisTradeGoods'))return 0;
   const source=item._stats?.compendiumSource??item.sourceId??item.flags?.core?.sourceId??item.uuid;
   if(!/^Compendium\.kctg-2e\.kctg-2e\.(?:Item\.)?[a-zA-Z0-9]{16}$/.test(source))return 0;
-  const price=item.price??item.system?.price;
-  const value=price?.value,per=price?.per??1;
-  if(!value||!Number.isSafeInteger(per)||per<1)return 0;
-  const cp=value.copperValue??((value.pp??0)*1000+(value.gp??0)*100+(value.sp??0)*10+Number(value.cp??0));
-  return Number.isSafeInteger(cp)&&cp>0?Math.floor(cp/per):0;
+  if(item.img?.includes('/coinage-currency/'))return 0;
+  return unitCP(item.price??item.system?.price);
 }
 // Value follows the actual embedded items. No grant on create or sale hooks.
 function stock(actor){
@@ -44,9 +44,71 @@ export function planCredit(actor,ledger,amount){
     due-=take*r.unit;
   }
   if(due>0)throw Error('Materials changed. Review the balance again.');
-  const change=Math.max(0,-due);
-  const detail=rows.length?'Consume '+rows.map(r=>r.take+' × '+r.item.name).join(', ')+'. Change to credit: '+gp(change):'';
-  return {rows,change,detail,key:JSON.stringify([ledger.credit,...rows.map(r=>[r.item.id,r.qty,r.unit,r.take])])};
+  const remainder=Math.max(0,-due);
+  const returns=rows.length&&remainder&&enabled('physicalCredit')?[{name:GENERIC,cp:remainder}]:[];
+  const change=returns.length?0:remainder;
+  const detail=rows.length?'Consume '+rows.map(r=>r.take+' × '+r.item.name).join(', ')+'. Change: '+gp(remainder)+(returns.length?' in generic stock':''):'';
+  return {rows,change,returns,detail,key:JSON.stringify([ledger.credit,...rows.map(r=>[r.item.id,r.qty,r.unit,r.take])])};
+}
+export function purchasePlan(actor,ledger,item,retail,total,amount=0){
+  if(!enabled('requireMaterials')){
+    const bill=creditSplit(total,balanceOf(actor,ledger),amount);
+    return {...bill,plan:planCredit(actor,ledger,amount),required:0};
+  }
+  if(amount&&!enabled('craftSalvage'))throw Error('Crafting Credit is disabled.');
+  const required=requirement(retail,total);
+  const needs=portions(recipeFor(item),required),available=stock(actor),rows=[],returns=[],missing=[];
+  function reserve(row,take){
+    const existing=rows.find(r=>r.item.id===row.item.id);
+    if(existing)existing.take+=take;
+    else rows.push({...row,take});
+    row.qty-=take;
+  }
+  const nameOf=row=>row.item.getFlag?.(MODULE_ID,'materialName')||
+    (row.item.getFlag?.(MODULE_ID,'materialCP')?row.item.name:tradeKind(row.item)??row.item.name);
+  for(const need of needs){
+    let due=need.cp;
+    for(const row of available){
+      if(!due)break;
+      if(!row.qty||nameOf(row).toLowerCase()!==need.name.toLowerCase())continue;
+      const take=Math.min(row.qty,Math.ceil(due/row.unit));
+      reserve(row,take);
+      due-=take*row.unit;
+      if(due<0){returns.push({name:need.name,cp:-due});due=0;}
+    }
+    if(due)missing.push({...need,cp:due});
+  }
+  for(const need of missing){
+    for(const row of available){
+      if(!need.cp)break;
+      if(!row.qty||nameOf(row)!==GENERIC||row.unit!==1)continue;
+      const take=Math.min(need.cp,row.qty);
+      reserve(row,take);need.cp-=take;
+    }
+  }
+  for(let i=missing.length-1;i>=0;i--)if(!missing[i].cp)missing.splice(i,1);
+  if(missing.length)throw Error('Required: '+describeParts(needs)+'. Missing: '+describeParts(missing)+'.');
+  const balance=ledger.credit+available.reduce((sum,r)=>sum+r.unit*r.qty,0);
+  const max=enabled('craftSalvage')?Math.min(balance,total-required):0;
+  const bill=creditSplit(total-required,balance,amount);
+  let due=amount-ledger.credit;
+  for(const row of available){
+    if(due<=0)break;
+    if(!row.qty)continue;
+    const take=Math.min(row.qty,Math.ceil(due/row.unit));
+    const prior=rows.find(r=>r.item.id===row.item.id);
+    if(prior)prior.take+=take;
+    else rows.push({...row,take});
+    due-=take*row.unit;
+  }
+  const excess=Math.max(0,-due);
+  const change=amount>ledger.credit&&enabled('physicalCredit')?0:excess;
+  const reported=returns.reduce((sum,r)=>sum+r.cp,0);
+  if(excess>change)returns.push({name:GENERIC,cp:excess-change});
+  const detail='Recipe: '+describeParts(needs)+'. Consume '+rows.map(r=>r.take+' × '+r.item.name).join(', ')+
+    (returns.length?'. Return '+describeParts(returns):'');
+  const key=JSON.stringify([needs,returns,amount,ledger.credit,...rows.map(r=>[r.item.id,r.qty,r.unit,r.take])]);
+  return {...bill,remaining:bill.remaining+reported,max,required,plan:{rows,change,detail,key,returns}};
 }
 export async function consumeStock(actor,plan){
   const undo=[];
@@ -68,6 +130,7 @@ export async function consumeStock(actor,plan){
         undo.push(()=>live.update({'system.quantity':qty}));
       }
     }
+    if(plan.returns?.length)undo.push(await grantStock(actor,await sources(plan.returns)));
     return restore;
   }catch(error){await restore();throw error;}
 }
@@ -76,8 +139,8 @@ export function creditSplit(total,balance,amount){
     throw Error('Check the amount against the current balance and price.');
   return {coins:total-amount,credit:amount,remaining:balance-amount};
 }
-async function exclusive(actor,task){
-  if(!active(actor)||paymentLocks.has(actor.uuid))throw Error('Credit unavailable or payment in progress.');
+async function exclusive(actor,task,materialPayment=false){
+  if((!active(actor)&&!(materialPayment&&enabled('requireMaterials')&&actor?.isOwner&&actor.type==='character'))||paymentLocks.has(actor.uuid))throw Error('Credit unavailable or payment in progress.');
   paymentLocks.add(actor.uuid);
   try{return await task(read(actor));}finally{paymentLocks.delete(actor.uuid);}
 }
@@ -87,12 +150,12 @@ export function receipt(actor,label,text){
     content:'<div class="pf2e chat-card"><strong>'+escapeHtml(label)+'</strong><p>'+escapeHtml(text)+'</p></div>'})
     .catch(()=>ui.notifications.warn('Saved, but the chat receipt could not be posted.'));
 }
-export function awardCredit(actor,amount,source){
+export function awardCredit(actor,amount,source,material){
   return exclusive(actor,async s=>{
     if(!game.user.isGM||!['Foraging','Found materials','Salvage','Harvesting'].includes(source)||
       !Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(s.credit+amount))throw Error('GM approval and a positive value in whole copper are required.');
-    s.credit+=amount;
-    await save(actor,s);
+    if(enabled('physicalCredit'))await grantStock(actor,await sources([{name:material||GENERIC,cp:amount}]));
+    else {s.credit+=amount;await save(actor,s);}
     await receipt(actor,source,'Crafting Credit +'+gp(amount)+' · Balance '+gp(balanceOf(actor,s)));
   });
 }
@@ -101,10 +164,17 @@ async function openBalance(actor){
   const lines=stock(actor).map(r=>'<li>'+r.qty+' × '+escapeHtml(r.item.name)+' · '+gp(r.qty*r.unit)+'</li>').join('');
   const content='<p>Crafting Credit · '+gp(balanceOf(actor))+'</p><p>Stored '+gp(stored)+' · Materials '+gp(balanceOf(actor)-stored)+'</p><ul>'+lines+'</ul><p>Sell All Treasure includes these materials. Transfers and sales remove their credit.</p><p>Choose credit on a Craft chat card to apply it before coins.</p>';
   if(!game.user.isGM)return foundry.applications.api.DialogV2.prompt({window:{title:'Crafting Credit'},content,ok:{label:'Close'}});
+  const backed=enabled('physicalCredit');
+  const picker=backed?'<label>Material <select name="material">'+Object.keys(catalog).map(name=>'<option>'+escapeHtml(name)+'</option>').join('')+'</select></label>':'';
   const data=await foundry.applications.api.DialogV2.wait({window:{title:'Crafting Credit'},rejectClose:false,
-    content:content+'<label>Source <select name="source"><option>Foraging</option><option>Found materials</option><option>Salvage</option><option>Harvesting</option></select></label><label>Value in gp <input name="value" type="number" min="0.01" step="0.01" required></label>',
-    buttons:[{action:'cancel',label:'Cancel',callback:()=>null},{action:'award',label:'Award credit',callback:(_,b)=>({value:b.form.elements.namedItem('value').value,source:b.form.elements.namedItem('source').value})}]});
-  if(data)await awardCredit(actor,Math.round(Number(data.value)*100),data.source);
+    content:content+picker+'<label>Source <select name="source"><option>Foraging</option><option>Found materials</option><option>Salvage</option><option>Harvesting</option></select></label><label>Value in gp <input name="value" type="number" min="0.01" step="0.01"></label>',
+    buttons:[{action:'cancel',label:'Cancel',callback:()=>null},...(stored&&backed?[{action:'convert',label:'Convert stored credit',callback:()=>({convert:true})}]:[]),{action:'award',label:'Award credit',callback:(_,b)=>({material:b.form.elements.namedItem('material')?.value,value:b.form.elements.namedItem('value').value,source:b.form.elements.namedItem('source').value})}]});
+  if(data?.convert)return exclusive(actor,async s=>{
+    if(!game.user.isGM||s.credit!==stored)throw Error('Balance changed.');
+    const undo=await grantStock(actor,await sources([{name:GENERIC,cp:stored}]));
+    try{s.credit=0;if(!await save(actor,s))throw Error('Conversion cancelled.');}catch(e){await undo();throw e;}
+  });
+  if(data)await awardCredit(actor,Math.round(Number(data.value)*100),data.source,data.material);
 }
 function craftPrice(actor,item,qty,half){
   const price=actor.inventory.coins.constructor.fromPrice(item.price,qty);
@@ -112,19 +182,20 @@ function craftPrice(actor,item,qty,half){
 }
 export async function payCard(actor,item,qty,half,total,amount,expected){
   return exclusive(actor,async s=>{
-    if(!Number.isSafeInteger(qty)||qty<1||!amount||craftPrice(actor,item,qty,half)!==total)throw Error('Reopen the card to check the price.');
+    if((enabled('requireMaterials')&&total<1)||!Number.isSafeInteger(qty)||qty<1||(!amount&&!enabled('requireMaterials'))||craftPrice(actor,item,qty,half)!==total)throw Error('Reopen the card to check the price.');
     if(materialUnit(item))throw Error('Crafting currency cannot be manufactured.');
-    const bill=creditSplit(total,balanceOf(actor,s),amount);
-    const plan=planCredit(actor,s,amount);
+    const bill=purchasePlan(actor,s,item,craftPrice(actor,item,qty,false),total,amount);
+    const plan=bill.plan;
     if(expected&&expected!==plan.key)throw Error('Credit changed. Review payment again.');
     const source=item.toObject();
     delete source._id;
     source.system.quantity=qty;
     source.flags??={};source.flags[MODULE_ID]??={};
     source.flags[MODULE_ID].crafted={paid:total,quantity:qty};
+    if(item.uuid?.startsWith('Compendium.'))source._stats={...source._stats,compendiumSource:item.uuid};
     const prior=s.credit;
     s.credit=plan.change;
-    await save(actor,s);
+    if(!await save(actor,s))throw Error('Payment cancelled.');
     let charged=false,restore;
     try{
       if(bill.coins){
@@ -141,15 +212,28 @@ export async function payCard(actor,item,qty,half,total,amount,expected){
       if(charged)await actor.inventory.addCoins({gp:Math.floor(bill.coins/100),sp:Math.floor(bill.coins%100/10),cp:bill.coins%10});
       throw error;
     }
-    await receipt(actor,qty+' × '+item.name,'Paid '+gp(amount)+' credit + '+gp(bill.coins)+' coins · Credit left '+gp(bill.remaining));
-  });
+    await receipt(actor,qty+' × '+item.name,'Paid '+gp(bill.required)+' materials + '+gp(amount)+' credit + '+gp(bill.coins)+' coins'+(enabled('craftSalvage')?' · Credit left '+gp(bill.remaining):''));
+  },true);
 }
 async function checkout(actor,card,half){
   const item=await fromUuid(card.dataset.itemUuid);
   const qty=Number(card.dataset.craftingQuantity||1);
   if(!item?.isOfType?.('physical')||!Number.isSafeInteger(qty)||qty<1||item.isCurrency)throw Error('Invalid crafting target.');
-  if(['wand','scroll'].includes(item.system.category)&&!item.system.spell)throw Error('Use standard payment for items requiring spell selection.');
+  if(['wand','scroll'].includes(item.system.category)&&!item.system.spell)throw Error(enabled('requireMaterials')?'Choose an item with its spell already selected.':'Use standard payment for items requiring spell selection.');
   const total=craftPrice(actor,item,qty,half), balance=balanceOf(actor);
+  if(enabled('requireMaterials')){
+    const retail=craftPrice(actor,item,qty,false),start=purchasePlan(actor,read(actor),item,retail,total);
+    const amount=await foundry.applications.api.DialogV2.wait({window:{title:'Craft '+item.name},rejectClose:false,
+      content:'<p>'+escapeHtml(start.plan.detail)+'</p><p>Price '+gp(total)+' · Materials '+gp(start.required)+' · Remaining '+gp(start.coins)+'</p>'+
+        (start.max?'<label>Optional credit (cp, up to '+start.max+')<input type="number" name="amount" value="0" min="0" max="'+start.max+'"></label>':''),
+      buttons:[{action:'cancel',label:'Cancel',callback:()=>null},{action:'review',label:'Review',callback:(_,b)=>Number(b.form.elements.namedItem('amount')?.value??0)}]});
+    if(typeof amount!=='number')return;
+    const bill=purchasePlan(actor,read(actor),item,retail,total,amount);
+    if(await foundry.applications.api.DialogV2.confirm({window:{title:'Confirm crafting payment'},rejectClose:false,
+      content:'<p>'+escapeHtml(bill.plan.detail)+'</p><p>Materials '+gp(bill.required)+' · Credit '+gp(amount)+' · Coins '+gp(bill.coins)+'</p>'}))
+      await payCard(actor,item,qty,half,total,amount,bill.plan.key);
+    return;
+  }
   const max=Math.min(total,balance);
   if(!max)throw Error('No credit available for this payment.');
   const result=await foundry.applications.api.DialogV2.wait({window:{title:'Apply Crafting Credit'},rejectClose:false,
@@ -165,12 +249,12 @@ const report=e=>ui.notifications.error(e.message);
 export function mountCraftingCredit(actor,root){
   const pane=root.querySelector('.crafting-pane, .tab[data-tab="crafting"], section[data-tab="crafting"], [role="tabpanel"][data-tab="crafting"]');
   if(!pane)return;
-  let panel=pane.querySelector('.hbr-credit-panel');
+  let panel=pane.querySelector('.hbr-balance');
   if(!active(actor)){panel?.remove();return;}
   const ledger=read(actor),total=balanceOf(actor,ledger);
   if(!panel){
     panel=document.createElement('div');
-    panel.className='hbr-credit-panel';
+    panel.className='hbr-credit-panel hbr-balance';
     panel.innerHTML='<div><strong></strong><small></small></div><button type="button"></button>';
     pane.prepend(panel);
   }
@@ -195,7 +279,7 @@ export function registerCreditHooks(){
   });
   Hooks.on('renderChatMessageHTML',(message,root)=>{
     const actor=message.actor,ctx=message.flags?.pf2e?.context;
-    if(!active(actor)||!ctx?.options?.includes('action:craft')||!['success','criticalSuccess'].includes(ctx.outcome))return;
+    if((!active(actor)&&!(enabled('requireMaterials')&&actor?.type==='character'&&actor.isOwner))||!ctx?.options?.includes('action:craft')||!['success','criticalSuccess'].includes(ctx.outcome))return;
     for(const card of root.querySelectorAll('[data-crafting-result][data-item-uuid]')){
       if(card.querySelector('.gestalt-credit-pay'))continue;
       for(const native of card.querySelectorAll('button[data-action="pay-crafting-costs"]:is(.full,.materials)')){
@@ -212,7 +296,10 @@ export function registerCreditHooks(){
           try{await checkout(actor,card,half);}catch(e){report(e);}
           finally{buttons.forEach(b=>b.disabled=false);}
         };
-        native.after(button);
+        if(enabled('requireMaterials')){
+          button.textContent=(half?'Half price':'Full price')+' · Use materials';
+          native.replaceWith(button);
+        }else native.after(button);
       }
     }
   });

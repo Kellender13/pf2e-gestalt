@@ -27,6 +27,7 @@ if args.repository:
                     bugs=url+'/issues', changelog=url+'/blob/main/CHANGELOG.md')
 out = root / 'dist'
 out.mkdir(exist_ok=True)
+subprocess.run(['node', 'tools/build-materials.mjs'], cwd=root, check=True)
 subprocess.run(['node', 'tools/build-handbook.mjs'], cwd=root, check=True)
 pdf = out / f'PF2E-Homebrew-Rules-v{version}.pdf'
 payload = json.dumps(manifest, indent=2) + '\n'
@@ -35,14 +36,14 @@ files = [root / n for n in ['LICENSE', 'README.md', 'UPSTREAM.md', 'CHANGELOG.md
 for directory in ['scripts', 'styles', 'lang', 'assets']:
     files.extend(f for f in (root / directory).rglob('*') if f.is_file())
 for pack in manifest.get('packs', []):
-    db = out / 'handbook' if pack['name'] == 'handbook' else root / pack['path']
+    db = out / pack['name'] if pack['name'] in ('handbook','crafting-materials') else root / pack['path']
     assert (db / 'CURRENT').is_file() and (db / (db / 'CURRENT').read_text().strip()).is_file()
     files.extend(f for f in db.iterdir() if f.is_file() and f.name not in {'LOCK','LOG','LOG.old'})
 with ZipFile(out / 'pf2e-gestalt.zip', 'w', ZIP_DEFLATED) as archive:
     archive.writestr('pf2e-gestalt/module.json', payload)
     archive.write(pdf, 'pf2e-gestalt/docs/' + pdf.name)
     for file in sorted(files):
-        archive.write(file, Path('pf2e-gestalt') / ('packs/handbook/' + file.name if file.parent == out / 'handbook' else file.relative_to(root)))
+        archive.write(file, Path('pf2e-gestalt') / ('packs/' + file.parent.name + '/' + file.name if file.parent.parent == out else file.relative_to(root)))
 with ZipFile(out / 'pf2e-gestalt.zip') as archive:
     assert archive.testzip() is None
     assert json.loads(archive.read('pf2e-gestalt/module.json')) == manifest

@@ -7,7 +7,7 @@ globalThis.game={user:{isGM:true},users:[],settings:{get:()=>({entries:[]})}};
 globalThis.ChatMessage={getSpeaker:()=>({}),create:async()=>true};
 globalThis.foundry={utils:{escapeHTML:String}};
 const credit=globalThis.credit=await load('credit');
-const shared='const {materialUnit,paymentLocks:locks,creditSplit,receipt,balanceOf,planCredit,consumeStock}=globalThis.credit;';
+const shared='const {purchasePlan,materialUnit,paymentLocks:locks,creditSplit,receipt,balanceOf,planCredit,consumeStock}=globalThis.credit;';
 const advanced=await load('advanced-crafting',shared);
 const salvage=await load('salvage',shared);
 const flags={};let coins=100,fail=false;

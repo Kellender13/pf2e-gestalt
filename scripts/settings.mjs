@@ -43,7 +43,7 @@ export const SETTINGS_GROUPS=[
     b('craftInventorSlots','Inventor: Prototype Slots','Track one/two/three installed prototypes at levels 1/7/15.',true,'craftInventor'),
     b('craftInventorGenius','Inventor: Genius Inventor','At level 19, upgrade a successful research/refinement check once per world day.',true,'craftInventor'),
     b('craftSalvage','Salvaging & Material Credits','Enable reusable crafting-only material credit.',false,'advancedCrafting'),
-    b('craftSalvageItems','Equipment Salvaging','Dismantle equipment for 10/25/50/60% recoverable value.',true,'craftSalvage'),
+    b('craftSalvageItems','Equipment Salvaging','Use the Salvage database in Advanced Crafting to customize the default 10/25/50/60% recovery.',true,'craftSalvage'),
     b('craftHarvesting','Creature & Construct Harvesting','Let GMs award harvested material credit.',true,'craftSalvage'),
     b('craftWorkshops','Workshop Benefits','Enable selected facility modifiers.',false,'advancedCrafting'),
     b('craftWorkshopCheck','Workshop: Check Bonuses','Apply the facility circumstance bonus to Crafting checks.',true,'craftWorkshops'),
@@ -63,6 +63,7 @@ export function settingActive(key) {
   return value===true && (!def?.parent||settingActive(def.parent));
 }
 export function registerSettings() {
+  game.settings.register(MODULE_ID,'salvageRecipes',{scope:'world',config:false,type:Object,default:{entries:[]}});
   for(const group of SETTINGS_GROUPS)for(const {key,name,hint,type,default:defaultValue,range} of group.entries) {
     game.settings.register(MODULE_ID,key,{
       name,hint,scope:'world',config:true,type,default:defaultValue,requiresReload:true,...(range?{range}:{})

@@ -1,3 +1,4 @@
+import { paymentLocks as locks, receipt, creditSplit } from './credit.mjs';
 import { MODULE_ID } from './constants.mjs';
 import { settingActive as enabled } from './settings.mjs';
 import { variantControls } from './sheet-controls.mjs';
@@ -60,7 +61,7 @@ const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;
 const gp=cp=>(cp/100).toFixed(2)+' gp';
 const clone=value=>JSON.parse(JSON.stringify(value));
 const integer=(v,min,max)=>{const n=Number(v);if(!Number.isInteger(n)||n<min||n>max)throw Error('Invalid number');return n;};
-const locks=new Set();
+
 const physicalTypes=['armor','weapon','equipment','consumable','shield','treasure','backpack'];
 const rankOf=a=>Number(a.skills?.crafting?.rank??a.system?.skills?.crafting?.rank??0);
 const inventor=a=>enabled('craftInventor')&&a.itemTypes.class.some(c=>c.slug==='inventor'||c.system?.slug==='inventor');
@@ -186,10 +187,11 @@ export async function checkProject(actor,id,{genius=false}={}) {
       else if(outcome===0&&enabled('craftFieldTesting'))p.phase='fieldTest';
     } else throw Error('This project is not ready for a check.');
     await save(actor,s);
+    await postProject(actor,p);
   });
 }
 export async function fieldTest(actor,id) {
-  return locked(actor,async s=>{const p=target(s,id);assertPhase(p,'fieldTest');p.phase=enabled('craftRefinement')?'refinement':'payment';p.worked=0;await save(actor,s);});
+  return locked(actor,async s=>{const p=target(s,id);assertPhase(p,'fieldTest');p.phase=enabled('craftRefinement')?'refinement':'payment';p.worked=0;await save(actor,s);await postProject(actor,p);});
 }
 function qualitySelection(p,keys) {
   if(!enabled('craftQuality')||!p.critical||p.source.type==='consumable')return [];
@@ -199,12 +201,14 @@ function qualitySelection(p,keys) {
   if(p.rank===4&&choices.filter(q=>q[1]===4).length>1)throw Error('Only one legendary property allowed.');
   return choices;
 }
-export async function completeProject(actor,id,{properties=[],useCredit=true}={}) {
+export async function completeProject(actor,id,{properties=[],useCredit=false,amount,expectedTotal}={}) {
   return locked(actor,async s=>{
     const p=target(s,id);assertPhase(p,'payment');
     const selections=qualitySelection(p,properties);
     const cost=projectCost(p), total=cost+p.loss;
-    const credit=enabled('craftSalvage')&&useCredit?Math.min(s.credit,total):0, coins=total-credit;
+    if(expectedTotal!==undefined&&expectedTotal!==total)throw Error('Price changed. Review payment again.');
+    if(useCredit&&!enabled('craftSalvage'))throw Error('Crafting Credit is disabled.');
+    const {credit,coins}=creditSplit(total,s.credit,useCredit?(amount??Math.min(s.credit,total)):0);
     const source=clone(p.source);
     // Use the module's actual paid cost for provenance; PF2e's ordinary sell action is not intercepted.
     source.flags??={};source.flags[MODULE_ID]??={};
@@ -224,11 +228,12 @@ export async function completeProject(actor,id,{properties=[],useCredit=true}={}
     p.phase='complete';p.createdId=created[0].id;delete p.settlement;
     if(p.complexity>=0&&!s.designs.includes(p.uuid))s.designs.push(p.uuid);
     await save(actor,s);
+    if(enabled('craftSalvage'))await receipt(actor,p.name,'Paid '+gp(credit)+' credit + '+gp(coins)+' coins · Credit left '+gp(s.credit));
     return created[0];
   });
 }
 export async function awardMaterials(actor,cp) {
-  return locked(actor,async s=>{if(!enabled('craftHarvesting'))throw Error('Harvesting is disabled.');s.credit+=integer(cp,0,100000000);await save(actor,s);});
+  return locked(actor,async s=>{if(!enabled('craftSalvage')||!enabled('craftHarvesting'))throw Error('Harvesting is disabled.');s.credit+=integer(cp,0,100000000);await save(actor,s);});
 }
 export async function learnFormula(actor,uuid) {
   return locked(actor,async s=>{
@@ -306,10 +311,10 @@ export async function openAdvancedCrafting(actor) {
     const s=getState(actor), list=s.projects.filter(p=>p.phase!=='complete');
     const rows=list.map(p=>'<li><strong>'+esc(p.name)+'</strong> ×'+p.quantity+' — '+esc(p.phase)+'; '+p.worked+'/'+p.hours+' h; RP '+p.rp+'/'+p.rpGoal+'; research '+p.researchWorked+'/'+p.researchTime+' h; estimate '+gp(projectCost(p)+p.loss)+'</li>').join('');
     const mounted=actor.items.filter(i=>i.getFlag(MODULE_ID,'prototypeHost')).map(i=>esc(i.name)+' → '+esc(actor.items.get(i.getFlag(MODULE_ID,'prototypeHost'))?.name??'missing host')).join('; ');
-    const base=(inventor(actor)&&enabled('craftInventorSlots')?'<p>Prototype slots: '+prototypeSlots(actor.level)+'; installed: '+(mounted||'none')+'</p>':'')+'<p>Material credit: '+gp(s.credit)+' | Completed projects: '+s.projects.filter(p=>p.phase==='complete').length+' | Known designs: '+s.designs.length+'</p><ul>'+rows+'</ul>';
+    const base=(inventor(actor)&&enabled('craftInventorSlots')?'<p>Prototype slots: '+prototypeSlots(actor.level)+'; installed: '+(mounted||'none')+'</p>':'')+'<p>Crafting Credit: '+gp(s.credit)+' | Completed projects: '+s.projects.filter(p=>p.phase==='complete').length+' | Known designs: '+s.designs.length+'</p><ul>'+rows+'</ul>';
     if(!game.user.isGM){await ask('Advanced Crafting — '+actor.name,base+'<p>Ask the GM to approve and advance projects.</p>',[['close','Close']]);return;}
     const buttons=[['start','New project'],['work','Log hours'],['check','Roll check'],['field','Approve field test'],['finish','Complete'],['cancelProject','Cancel project'],['close','Close']];
-    if(enabled('craftHarvesting'))buttons.splice(-1,0,['materials','Award materials']);
+    if(enabled('craftSalvage')&&enabled('craftHarvesting'))buttons.splice(-1,0,['materials','Award materials']);
     if(enabled('craftReverseEngineering'))buttons.splice(-1,0,['formula','Reverse engineer']);
     if(enabled('craftCatalog'))buttons.splice(-1,0,['catalog','Import homebrew items']);
     if(inventor(actor)&&enabled('craftInventorSlots'))buttons.splice(-1,0,['install','Install prototype']);
@@ -327,12 +332,7 @@ export async function openAdvancedCrafting(actor) {
       else if(a.action==='check')await checkProject(actor,a.id,{genius:a.genius});
       else if(a.action==='field')await fieldTest(actor,a.id);
       else if(a.action==='finish'){
-        const p=target(s,a.id);assertPhase(p,'payment');
-        const b=await ask('Complete '+p.name,'<p>Total: '+gp(projectCost(p)+p.loss)+'</p>'+
-          (enabled('craftSalvage')?checkbox('useCredit','Use material credit first'):'')+
-          (p.critical&&enabled('craftQuality')?select('quality1','Property 1',[['','None'],...QUALITY.filter(q=>q[1]<=p.rank).map(q=>[q[0],q[0]])])+select('quality2','Property 2',[['','None'],...QUALITY.filter(q=>q[1]<=p.rank).map(q=>[q[0],q[0]])]):''),
-          [['pay','Pay and create item'],['cancel','Cancel']]);
-        if(b?.action==='pay')await completeProject(actor,a.id,{properties:[b.quality1,b.quality2].filter(Boolean),useCredit:b.useCredit});
+        await reviewProject(actor,a.id,false);
       } else if(a.action==='materials'){
         const b=await ask('Award harvested materials',input('cp','Value in copper pieces','number','100'),[['award','Award'],['cancel','Cancel']]);
         if(b?.action==='award')await awardMaterials(actor,b.cp);
@@ -353,7 +353,41 @@ export async function openAdvancedCrafting(actor) {
     }catch(e){ui.notifications.error(e.message);}
   }
 }
+async function reviewProject(actor,id,apply){
+  requireGM(actor);
+  const s=getState(actor);
+        const p=target(s,id);assertPhase(p,'payment');
+        const b=await ask('Complete '+p.name,'<p>Total: '+gp(projectCost(p)+p.loss)+'</p>'+
+          (enabled('craftSalvage')?'<p>Balance '+gp(s.credit)+'</p>'+input('amount','Optional credit (cp, 0 for coins only)','number',String(apply?Math.min(s.credit,projectCost(p)+p.loss):0)):'')+
+          (p.critical&&enabled('craftQuality')?select('quality1','Property 1',[['','None'],...QUALITY.filter(q=>q[1]<=p.rank).map(q=>[q[0],q[0]])])+select('quality2','Property 2',[['','None'],...QUALITY.filter(q=>q[1]<=p.rank).map(q=>[q[0],q[0]])]):''),
+          [['pay','Pay and create item'],['cancel','Cancel']]);
+        if(b?.action!=='pay')return;
+        const total=projectCost(p)+p.loss, amount=Number(b.amount??0);
+        const bill=creditSplit(total,s.credit,amount);
+        if(amount&&!await foundry.applications.api.DialogV2.confirm({window:{title:'Confirm payment'},content:'<p>Credit '+gp(amount)+' · Coins due '+gp(bill.coins)+' · Credit left '+gp(bill.remaining)+'</p>',rejectClose:false}))return;
+        await completeProject(actor,id,{properties:[b.quality1,b.quality2].filter(Boolean),useCredit:amount>0,amount,expectedTotal:total});
+
+}
+async function postProject(actor,p){
+  if(!enabled('craftSalvage')||p.phase!=='payment')return;
+  await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),whisper:ChatMessage.getWhisperRecipients('GM').map(u=>u.id),
+    flags:{[MODULE_ID]:{projectPayment:p.id}},
+    content:'<div class="pf2e chat-card"><strong>'+esc(p.name)+'</strong><p>Crafting total · '+gp(projectCost(p)+p.loss)+'</p><div class="card-buttons"></div></div>'});
+}
 export function registerAdvancedCraftingHooks() {
+  Hooks.on('renderChatMessageHTML',(message,root)=>{
+    const id=message.getFlag(MODULE_ID,'projectPayment'), actor=message.actor;
+    if(!id||!game.user.isGM||!actor||!enabled('advancedCrafting'))return;
+    const controls=root.querySelector('.card-buttons');
+    if(!controls||controls.children.length)return;
+    if(getState(actor).projects.find(p=>p.id===id)?.phase!=='payment'){controls.textContent='Payment closed';return;}
+    for(const apply of enabled('craftSalvage')?[false,true]:[false]){
+      const button=document.createElement('button');button.type='button';
+      button.textContent=apply?'Apply credit':'Pay with coins';
+      button.onclick=event=>{event.stopPropagation();reviewProject(actor,id,apply).catch(e=>ui.notifications.error(e.message));};
+      controls.append(button);
+    }
+  });
   for(const hook of ['renderActorSheetPF2e','renderCharacterSheetPF2e'])Hooks.on(hook,(sheet,element)=>{
     if(!enabled('advancedCrafting')||sheet.actor?.type!=='character'||!sheet.actor.isOwner)return;
     const root=element instanceof HTMLElement?element:element?.[0];

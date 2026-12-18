@@ -1,3 +1,4 @@
+import {registerActiveWorkshop} from './active-workshop.mjs';
 import {registerMods} from './modifications.mjs';
 import {syncGuide,openGuide} from './handbook.mjs';
 import {openLauncher,registerLauncher} from './launcher.mjs';
@@ -46,6 +47,7 @@ Hooks.once("setup", () => {
   registerCompanionTraits();
   registerCompanionHooks();
   registerMods();
+  registerActiveWorkshop();
   registerCraftingHooks();
   registerAdvancedCraftingHooks();
   registerBoostRows();

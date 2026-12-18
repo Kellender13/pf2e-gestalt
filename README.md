@@ -1,5 +1,13 @@
 # PF2E Homebrew Rules
 
+## 1.3.3 — Active Workshop
+
+Enable Workshop Boards & Scenes and leave Active Workshop on Crafting Tab enabled. Each character owner can select a standalone board or None on the Crafting tab. No project ledger or GM approval is needed for standard rolls.
+
+The dropdown shows the general circumstance bonus. Crafting a known formula adds matching station bonuses up to +3 total. Look for the workshop name in the PF2e roll breakdown. Repair, Salvage and project checks retain their own rules.
+
+Tested with simulated PF2e rolls and character sheets. Verify on a copied world before campaign use.
+
 ## 1.3.2 — Item modifications
 
 Enable Equipment Modifications or Inventor Modifications in Companions & Equipment. Both start off. Drop a compatible inventory part onto an owned weapon, armor or shield in inventory or use Details → Modifications on its sheet. Confirm to attach one unit. Remove returns it to inventory.
@@ -22,7 +30,7 @@ Formerly PF2e Gestalt. The internal module ID (`pf2e-gestalt`), installation man
 
 Dual Class, Ancestry Paragon, Skill Paragon, and item-based relic management for Pathfinder Second Edition in Foundry VTT.
 
-Version **1.3.2**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
+Version **1.3.3**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
 
 ## Requirements
 

@@ -1,5 +1,5 @@
-# PF2E Homebrew Rules 1.2.0
+# PF2E Homebrew Rules 1.3.0
 
-Adds standalone Salvage and Crafting Credit settings, a searchable salvage recipe database, and 48 sellable materials in eight compendium folders. Optional credit payments use stored credit and then physical materials. Remaining cost is paid in coins. Selling or transferring a stack removes its credit. Sell All Treasure includes these materials.
+Adds the optional City Workshops actor compendium with five upgradeable structures for Kingdom Building, Camping & Weather. Import these actors once in a Kingmaker world. Enable Kingmaker City Workshops under Workshop Benefits to select completed facilities by settlement in Advanced Crafting.
 
-The previous project credit balance is preserved. Legacy salvage stock is separate. New settings default off unless an existing credit setting is already enabled. Live Foundry UI and merchant testing is pending.
+Existing manual workshops remain available with or without Kingmaker Tools. This feature defaults off. Kingdom resource payments stay in Kingmaker Tools. See README for proposed homebrew construction costs and instructions. Live Foundry verification is pending.

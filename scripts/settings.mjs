@@ -50,6 +50,7 @@ export const SETTINGS_GROUPS=[
     b('craftInventorGenius','Inventor: Genius Inventor','At level 19, upgrade a successful research/refinement check once per world day.',true,'craftInventor'),
     b('craftHarvesting','Creature & Construct Harvesting','Let GMs award harvested material credit.',true,'advancedCrafting'),
     b('craftWorkshops','Workshop Benefits','Enable selected facility modifiers.',false,'advancedCrafting'),
+    b('craftCityWorkshops','Kingmaker City Workshops','Optional. Lists completed City Workshops on settlement blocks when Kingdom Building, Camping & Weather is active. Standalone workshops remain available.',false,'craftWorkshops'),
     b('craftWorkshopCheck','Workshop: Check Bonuses','Apply the facility circumstance bonus to Crafting checks.',true,'craftWorkshops'),
     b('craftWorkshopTime','Workshop: Time Reduction','Apply the facility time multiplier.',true,'craftWorkshops'),
     b('craftResearchInstitute','Workshop: Research Institute','Reduce invention RP requirements by one, minimum one.',true,'craftWorkshops'),

@@ -154,3 +154,22 @@ With Crafting Credit enabled, two Steel Billets worth 1 GP each add 2 GP of avai
 When you choose credit, stored credit is used first, then lower-value materials. The confirmation lists stacks to consume. Spending 0.60 GP from one 1 GP billet leaves 0.40 GP in stored credit. Only physical units can be sold. Direct credit awards and salvage deposits are already stored credit. To award sellable materials, give compendium items instead of also awarding credit. Material stock does not qualify for a second salvage payout.
 
 For maintainers, install @foundryvtt/foundryvtt-cli 3.0.5 as a temporary build dependency and run node tools/build-materials.mjs from the repository root to regenerate and round-trip the pack. The release builder uses the checked-in database.
+
+## Optional Kingmaker settlement workshops
+
+Kingdom Building, Camping & Weather (pf2e-kingmaker-tools) is optional. No installation or setting change is needed for manual workshop selection.
+
+1. In a Kingmaker world, the GM imports the five NPCs from the City Workshops compendium into World Actors once. Keep the actors unlinked so progress belongs to each token.
+2. Use the Kingmaker Tools structure browser to construct the chosen building in a one-lot space on a settlement block. Use its normal approval, resource payment and upgrade process. A token placed manually at full HP is treated as already paid.
+3. For crafting integration, enable Crafting Project Ledger, Workshop Benefits and Kingmaker City Workshops. Enable the check bonus and time reduction switches as desired.
+4. Start a crafting project and select the city and workshop in the Workshop list. Confirm the character has access. The list checks visible, fully funded workshop tokens without Slowed inside visible settlement blocks. It scans all scenes with matching blocks. The GM decides access and travel requirements.
+
+| One-lot building | Level | Industry DC | Rank | RP | Lumber | Stone | Ore | Luxuries | Check | Time saved |
+|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| Standard | 1 | 15 | Trained | 6 | 2 | 0 | 1 | 0 | +0 | 0% |
+| Specialized | 3 | 18 | Trained | 10 | 3 | 1 | 2 | 0 | +1 | 0% |
+| Advanced | 6 | 22 | Expert | 18 | 4 | 2 | 4 | 1 | +1 | 25% |
+| Masterwork | 10 | 27 | Expert | 32 | 6 | 4 | 6 | 2 | +2 | 25% |
+| Legendary | 15 | 34 | Master | 54 | 8 | 6 | 10 | 4 | +2 | 50% |
+
+These are homebrew construction values. Each building upgrades from its predecessor. The crafting project saves the facility tier at approval. Removing or upgrading a building affects new projects. The integration reads settlement tokens and never charges kingdom resources itself. Manual tier selection remains available. Tested against the 6.4.1 structure schema and simulated Foundry documents. Live settlement placement still requires verification.

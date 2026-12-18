@@ -5,7 +5,11 @@ import {mkdtempSync,writeFileSync,readFileSync,readdirSync,rmSync} from 'node:fs
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
+import {catalog as expected} from '../scripts/materials.mjs';
+const icons=JSON.parse(readFileSync('tools/material-icons.json','utf8'));
 const catalog=`
+# Universal Stock
+1|Generic Crafting Material|Sorted offcuts, fasteners and reusable supplies. Each unit can replace one copper piece of any required ingredient. Specific materials are consumed first.
 # Metals and Alloys
 10|Copper Wire|A coil of soft drawn copper bends around a narrow mandrel without snapping. Use it for clasps, winding coils or binding a cracked haft.
 50|Iron Rivets|A paper twist holds square shanks and broad heads. Hammer them cold through leather or heat them for plate repairs.
@@ -82,20 +86,22 @@ for(const line of catalog.trim().split('\n')){
     continue;
   }
   const [value,name,description]=line.split('|'),cp=Number(value),gp=(cp/100).toFixed(2);
-  assert(description&&Number.isSafeInteger(cp)&&cp>0);
+  assert(icons[name]?.startsWith('icons/')&&description&&Number.isSafeInteger(cp)&&cp>0);
   const price=cp%100===0?{gp:cp/100}:cp%10===0?{sp:cp/10}:{cp};
-  add({_id:id(name),name,type:'treasure',folder,img:'icons/svg/item-bag.svg',effects:[],
+  add({_id:id(name),name,type:'treasure',folder,img:icons[name],effects:[],
     flags:{'pf2e-gestalt':{materialCP:cp}},
     system:{category:null,quantity:1,price:{value:price,per:1},bulk:{value:0},level:{value:0},
       traits:{value:[],rarity:'common'},rules:[],publication:{title:'PF2E Homebrew Rules',license:'ORC',remaster:true},
       description:{value:'<p>'+description+'</p><table><tr><th>Market value</th><th>Crafting Credit</th></tr><tr><td>'+gp+' GP</td><td>'+gp+' GP equivalent</td></tr></table><p>Values are per unit. While held, this stack counts toward Crafting Credit when enabled. Spending it consumes units. Selling it replaces its credit with the sale proceeds.</p><p>Crafting stock only. This grants no special material effects or formula access.</p>'}}
   },'items');
 }
-const dest='packs/crafting-materials';
+const dest='dist/crafting-materials';
+rmSync(dest,{recursive:true,force:true});
 await compilePack(source,dest);
 await extractPack(dest,check);
 const extracted=readdirSync(check).map(f=>JSON.parse(readFileSync(join(check,f))));
-assert.equal(extracted.length,56);
+assert.equal(extracted.length,58);
+assert.deepEqual(Object.fromEntries(extracted.filter(d=>d.type==='treasure').map(d=>[d.name,d.flags['pf2e-gestalt'].materialCP])),expected);
 for(const doc of extracted)assert.deepEqual(doc,docs.get(doc._id));
-console.log('Verified 48 materials and 8 folders');
+console.log('Verified 49 materials and 9 folders');
 for(const d of [source,check])rmSync(d,{recursive:true});

@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {catalog,GENERIC,portions,requirement,grantStock,sources} from '../scripts/materials.mjs';
+import {balanceOf,payCard,purchasePlan,awardCredit} from '../scripts/credit.mjs';
+import {recipeFor,salvage,salvagePreview,reviewRequest} from '../scripts/salvage.mjs';
+import {completeProject} from '../scripts/advanced-crafting.mjs';
+const mod='pf2e-gestalt';
+const data={type:'armor',name:'Full Plate',system:{quantity:1,slug:'full-plate',price:{value:{gp:20}}}};
+function world(){
+  const flags={craftProjects:{credit:0,projects:[],designs:[]},activeWorkshop:'shop:1'};
+  const settings={craftSalvage:true,requireMaterials:true,salvageEnabled:true,advancedCrafting:true,
+    salvageRecipes:{entries:[]},workshopBoardsEnabled:true,workshopBoards:{rooms:[{key:'shop:1',tier:2,layout:['salvage','tools']}]}};
+  const items=new Map(),packs=new Map();
+  items.some=fn=>Array.from(items.values()).some(fn);
+  let seq=0;
+  function doc(source){
+    const s=structuredClone(source);
+    return {id:s._id??String(++seq),...s,level:1,quantity:s.system.quantity,price:s.system.price,
+      getFlag:(m,k)=>s.flags?.[m]?.[k],toObject:()=>structuredClone(s),
+      update(update){this.quantity=s.system.quantity=update['system.quantity'];},
+      delete(){items.delete(this.id);}};
+  }
+  packs.set(mod+'.crafting-materials',{getIndex:()=>Object.keys(catalog).map(name=>({name,_id:name})),
+    getDocument:name=>doc({name,type:'treasure',flags:{[mod]:{materialCP:catalog[name]}},system:{quantity:1,description:{},price:{value:{cp:catalog[name]}}}})});
+  const player={id:'p',isGM:false},gm={isGM:true,id:'gm'};
+  globalThis.game={user:player,users:Object.assign([gm,player],{activeGM:gm}),settings:{get:(_,k)=>settings[k]},packs,modules:new Map(),
+    pf2e:{Modifier:class{constructor(d){Object.assign(this,d);}}}};
+  globalThis.foundry={utils:{escapeHTML:String},applications:{api:{DialogV2:{confirm:async()=>true}}}};
+  globalThis.ChatMessage={getSpeaker:()=>({}),create:async()=>true};
+  globalThis.ui={notifications:{info:()=>{}}};
+  class Coins{static fromPrice(p,n){const copperValue=p.value.gp*100*n;return {copperValue,scale:k=>({copperValue:copperValue*k})};}}
+  const value=c=>(c.cp??0)+10*(c.sp??0)+100*(c.gp??0);
+  const actor={uuid:'a',type:'character',isOwner:true,testUserPermission:()=>true,level:5,items,skills:{crafting:{rank:2,roll:()=>({degreeOfSuccess:2})}},
+    getFlag:(_,k)=>flags[k],setFlag:(_,k,v)=>flags[k]=structuredClone(v),cash:3000,
+    createEmbeddedDocuments:async(_,rows)=>rows.map(r=>{const i=doc(r);items.set(i.id,i);return i;}),
+    deleteEmbeddedDocuments:async(_,ids)=>ids.forEach(id=>items.delete(id)),
+    inventory:{coins:new Coins(),removeCoins:async c=>{actor.cash-=value(c);return true;},addCoins:async c=>actor.cash+=value(c)}};
+  globalThis.fromUuid=async()=>actor;
+  return {actor,flags,settings,player,gm,armor:doc(data),doc};
+}
+test('variable recipes preserve copper on every split and respect GM ratios',()=>{
+  const {settings,armor}=world();
+  assert.deepEqual(portions(recipeFor(armor),100).map(x=>x.cp),[80,15,5]);
+  for(const n of [0,1,17,101,559,100000])assert.equal(portions(recipeFor(armor),n).reduce((a,b)=>a+b.cp,0),n);
+  assert.equal(requirement(2000,450),450);
+  settings.salvageRecipes.entries=[{key:'armor:full-plate',mix:[['Steel Billet',60],['Tanned Leather',40]]}];
+  assert.equal(portions(recipeFor(armor),100)[0].cp,60);
+  assert.equal(portions(recipeFor({type:'equipment',name:'Unknown',system:{}}),100)[0].name,GENERIC);
+});
+test('player salvages with Reclamation Station, creates physical stock once and crafts without double charging',async()=>{
+  const {actor,armor,flags}=world();
+  actor.items.set(armor.id,armor);
+  const p=salvagePreview(actor,armor.id,1,'shop:1');
+  assert.equal(p.bonus,2);
+  assert.equal(await salvage(actor,armor.id,1,p),1500);
+  assert.equal(flags.craftProjects.credit,0);
+  assert.equal(balanceOf(actor),1500);
+  assert.equal(actor.items.has(armor.id),false);
+  await payCard(actor,armor,1,false,2000,0);
+  assert.equal(actor.cash,2000);
+  assert.equal(balanceOf(actor),500);
+  await assert.rejects(payCard(actor,armor,1,false,2000,0),/Missing/);
+});
+test('item-backed awards fill a shortfall and optional credit pays only the remainder',async()=>{
+  const {actor,gm,flags,armor}=world();game.user=gm;
+  await awardCredit(actor,1300,'Foraging');
+  await awardCredit(actor,600,'Found materials','Steel Billet');
+  assert.equal(flags.craftProjects.credit,0);
+  const bill=purchasePlan(actor,flags.craftProjects,armor,2000,2000,300);
+  assert.equal(bill.coins,700);
+  assert.equal(bill.plan.rows.find(r=>r.item.name===GENERIC).take,700);
+  await payCard(actor,armor,1,false,2000,300,bill.plan.key);
+  assert.equal(balanceOf(actor),600);assert.equal(actor.cash,2300);
+});
+test('failed creation restores physical stock, partial change and coins',async()=>{
+  const {actor,armor}=world();
+  await grantStock(actor,await sources([{name:'Steel Billet',cp:900},{name:'Tanned Leather',cp:150},{name:'Felt Padding',cp:100}]));
+  const make=actor.createEmbeddedDocuments;
+  actor.createEmbeddedDocuments=async(t,r)=>r[0].type==='armor'?[]:make(t,r);
+  await assert.rejects(payCard(actor,armor,1,false,2000,0),/creation failed/);
+  assert.equal(balanceOf(actor),1150);assert.equal(actor.cash,3000);
+});
+test('approval gates destruction and repeated approval cannot salvage twice',async()=>{
+  const {actor,armor,gm,player,settings}=world();
+  actor.items.set(armor.id,armor);settings.salvageApproval=true;
+  const req={actor:actor.uuid,quote:salvagePreview(actor,armor.id,1)};
+  await assert.rejects(salvage(actor,armor.id,1),/approval/);
+  const state={salvageRequest:req},msg={author:player,getFlag:(_,k)=>state[k],setFlag:(_,k,v)=>state[k]=v};
+  game.user=gm;
+  await reviewRequest(msg,true);await reviewRequest(msg,true);
+  assert.equal(state.reviewed,'Completed');assert.equal(balanceOf(actor),1500);
+});
+test('advanced project requires matching stock even when credit is disabled',async()=>{
+  const {actor,flags,settings,gm}=world();game.user=gm;settings.craftSalvage=false;
+  flags.craftProjects.projects=[{id:'p',phase:'payment',retail:2000,rank:1,days:0,loss:0,quantity:1,source:data,complexity:-1}];
+  await assert.rejects(completeProject(actor,'p'),/Missing/);
+  await grantStock(actor,await sources([{name:GENERIC,cp:1000}]));
+  await completeProject(actor,'p');assert.equal(actor.cash,2500);assert.equal(balanceOf(actor),0);
+});
+test('Kris source retains artwork, funds its recipe and returns the exact excess',async()=>{
+  const {actor,settings,doc,armor,flags}=world();settings.krisTradeGoods=true;
+  game.modules.set('kctg-2e',{active:true});
+  const id='1234567890123456',img='modules/kctg-2e/images/ore-metals/Steel.webp';
+  const steel=doc({_id:id,img,name:'Steel',type:'treasure',system:{quantity:1,price:{value:{gp:1}}}});
+  steel.uuid='Compendium.kctg-2e.kctg-2e.Item.'+id;
+  game.packs.set('kctg-2e.kctg-2e',{getIndex:()=>[steel],getDocument:()=>steel});
+  await grantStock(actor,await sources([{name:'Steel Billet',cp:825},{name:GENERIC,cp:200}],true));
+  assert.ok(Array.from(actor.items.values()).some(i=>i.img===img));
+  assert.equal(balanceOf(actor),1025);
+  const {plan}=purchasePlan(actor,flags.craftProjects,armor,2000,1000);
+  assert.ok(plan.rows.some(r=>r.item.name==='Steel'));
+  await payCard(actor,armor,1,true,1000,0);
+  assert.equal(balanceOf(actor),25);
+});

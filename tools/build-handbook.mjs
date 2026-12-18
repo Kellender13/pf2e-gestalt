@@ -19,7 +19,7 @@ const read=async path=>{
 };
 const inventory={},buildings=[];
 for(const p of manifest.packs.filter(p=>p.name!=='handbook')){
-  const docs=(await read(p.path)).filter(d=>!d._key.startsWith('!folders!'));
+  const docs=(await read(p.name==='crafting-materials'?'dist/crafting-materials':p.path)).filter(d=>!d._key.startsWith('!folders!'));
   inventory[p.name]=docs.length;
   if(p.name==='city-workshops')for(const d of docs)buildings.push(d.flags['pf2e-kingmaker-tools'].structureData);
 }
@@ -77,7 +77,7 @@ doc.image(images.forge,420,43,{fit:[145,145]});
 text('Contents',42,237,528,serif,25);
 const col=Math.ceil(pages.length/2);
 pages.forEach((p,i)=>{
-  const x=i<col?42:316,y=283+(i%col)*36;
+  const x=i<col?42:316,y=277+(i%col)*Math.min(35,Math.floor(418/col));
   if(y>713)throw Error('Extend contents page');
   rect(x,y+25,250,0.55,'#D6CBB9');
   text(number(i+2),x,y,24,bold,10,gold);

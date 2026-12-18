@@ -1,6 +1,6 @@
 import {facilities,openWorkshops} from './workshops.mjs';
 import {effects} from './workshop-rules.mjs';
-import { materialUnit, paymentLocks as locks, receipt, creditSplit, balanceOf, planCredit, consumeStock } from './credit.mjs';
+import { awardCredit, materialUnit, paymentLocks as locks, receipt, purchasePlan, balanceOf, consumeStock } from './credit.mjs';
 import { MODULE_ID } from './constants.mjs';
 import { settingActive as enabled } from './settings.mjs';
 import { variantControls } from './sheet-controls.mjs';
@@ -64,7 +64,7 @@ const gp=cp=>(cp/100).toFixed(2)+' gp';
 const clone=value=>JSON.parse(JSON.stringify(value));
 const integer=(v,min,max)=>{const n=Number(v);if(!Number.isInteger(n)||n<min||n>max)throw Error('Invalid number');return n;};
 
-const physicalTypes=['armor','weapon','equipment','consumable','shield','treasure','backpack'];
+const physicalTypes=['ammo','ammunition','book','armor','weapon','equipment','consumable','shield','treasure','backpack'];
 const rankOf=a=>Number(a.skills?.crafting?.rank??a.system?.skills?.crafting?.rank??0);
 const inventor=a=>enabled('craftInventor')&&a.itemTypes.class.some(c=>c.slug==='inventor'||c.system?.slug==='inventor');
 const projectCost=p=>craftCost(p.retail,p.rank,enabled('craftExtraWork')?p.days:0,p.critical&&enabled('craftCriticalDiscount'),enabled('craftProficiencyPricing'));
@@ -137,6 +137,7 @@ export async function startProject(actor,{uuid,quantity=1,formula=false,workshop
     complexity=integer(complexity,-1,4);
     if(complexity>=0&&!enabled('craftResearch'))throw Error('Research is disabled.');
     const source=item.toObject();delete source._id;
+    if(uuid.startsWith('Compendium.'))source._stats={...source._stats,compendiumSource:uuid};
     if(item.contents?.size||item.contents?.length||item.subitems?.length)throw Error('Choose an empty item without attached subitems.');
     source.system.quantity=quantity;
     if(source.system.containerId!==undefined)source.system.containerId=null;
@@ -235,8 +236,8 @@ export async function completeProject(actor,id,{properties=[],useCredit=false,am
     if(expectedTotal!==undefined&&expectedTotal!==total)throw Error('Price changed. Review payment again.');
     if(useCredit&&!enabled('craftSalvage'))throw Error('Crafting Credit is disabled.');
     const balance=balanceOf(actor,s);
-    const {credit,coins}=creditSplit(total,balance,useCredit?(amount??Math.min(balance,total)):0);
-    const plan=planCredit(actor,s,credit);
+    const base=useCredit&&amount===undefined?purchasePlan(actor,s,p.source,p.retail,total):null;
+    const {credit,coins,plan,required}=purchasePlan(actor,s,p.source,p.retail,total,useCredit?(amount??base.max??Math.min(balance,total)):0);
     if(expectedPlan&&expectedPlan!==plan.key)throw Error('Credit changed. Review payment again.');
     const source=clone(p.source);
     // Use the module's actual paid cost for provenance; PF2e's ordinary sell action is not intercepted.
@@ -257,11 +258,12 @@ export async function completeProject(actor,id,{properties=[],useCredit=false,am
     p.phase='complete';p.createdId=created[0].id;delete p.settlement;
     if(p.complexity>=0&&!s.designs.includes(p.uuid))s.designs.push(p.uuid);
     await save(actor,s);
-    if(enabled('craftSalvage'))await receipt(actor,p.name,'Paid '+gp(credit)+' credit + '+gp(coins)+' coins · Credit left '+gp(balanceOf(actor,s)));
+    if(enabled('craftSalvage'))await receipt(actor,p.name,'Paid '+gp(required)+' materials + '+gp(credit)+' credit + '+gp(coins)+' coins · Credit left '+gp(balanceOf(actor,s)));
     return created[0];
   });
 }
 export async function awardMaterials(actor,cp) {
+  if(enabled('physicalCredit')&&enabled('craftHarvesting'))return awardCredit(actor,integer(cp,1,100000000),'Harvesting');
   return locked(actor,async s=>{if(!enabled('craftSalvage')||!enabled('craftHarvesting'))throw Error('Harvesting is disabled.');s.credit+=integer(cp,0,100000000);await save(actor,s);});
 }
 export async function learnFormula(actor,uuid) {
@@ -388,15 +390,15 @@ async function reviewProject(actor,id,apply){
   requireGM(actor);
   const s=getState(actor);
         const p=target(s,id);assertPhase(p,'payment');
-        const b=await ask('Complete '+p.name,'<p>Total: '+gp(projectCost(p)+p.loss)+'</p>'+
-          (enabled('craftSalvage')?'<p>Balance '+gp(balanceOf(actor,s))+'</p>'+input('amount','Optional credit (cp, 0 for coins only)','number',String(apply?Math.min(balanceOf(actor,s),projectCost(p)+p.loss):0)):'')+
+        const preview=purchasePlan(actor,s,p.source,p.retail,projectCost(p)+p.loss);
+        const b=await ask('Complete '+p.name,'<p>Total: '+gp(projectCost(p)+p.loss)+'</p>'+(preview.required?'<p>'+esc(preview.plan.detail)+' · Remaining '+gp(preview.coins)+'</p>':'')+
+          (enabled('craftSalvage')?'<p>Balance '+gp(balanceOf(actor,s))+'</p>'+input('amount','Optional credit (cp, 0 for coins only)','number',String(apply?(preview.max??Math.min(balanceOf(actor,s),projectCost(p)+p.loss)):0)):'')+
           (p.critical&&enabled('craftQuality')?select('quality1','Property 1',[['','None'],...QUALITY.filter(q=>q[1]<=p.rank).map(q=>[q[0],q[0]])])+select('quality2','Property 2',[['','None'],...QUALITY.filter(q=>q[1]<=p.rank).map(q=>[q[0],q[0]])]):''),
           [['pay','Pay and create item'],['cancel','Cancel']]);
         if(b?.action!=='pay')return;
         const total=projectCost(p)+p.loss, amount=Number(b.amount??0);
-        const bill=creditSplit(total,balanceOf(actor,s),amount);
-        const plan=planCredit(actor,s,amount);
-        if(amount&&!await foundry.applications.api.DialogV2.confirm({window:{title:'Confirm payment'},content:'<p>Credit '+gp(amount)+' · Coins due '+gp(bill.coins)+' · Credit left '+gp(bill.remaining)+'</p><p>'+esc(plan.detail)+'</p>',rejectClose:false}))return;
+        const bill=purchasePlan(actor,s,p.source,p.retail,total,amount),plan=bill.plan;
+        if((amount||bill.required)&&!await foundry.applications.api.DialogV2.confirm({window:{title:'Confirm payment'},content:'<p>Credit '+gp(amount)+' · Coins due '+gp(bill.coins)+' · Credit left '+gp(bill.remaining)+'</p><p>'+esc(plan.detail)+'</p>',rejectClose:false}))return;
         await completeProject(actor,id,{properties:[b.quality1,b.quality2].filter(Boolean),useCredit:amount>0,amount,expectedPlan:plan.key,expectedTotal:total});
 
 }
@@ -415,7 +417,7 @@ export function registerAdvancedCraftingHooks() {
     if(getState(actor).projects.find(p=>p.id===id)?.phase!=='payment'){controls.textContent='Payment closed';return;}
     for(const apply of enabled('craftSalvage')?[false,true]:[false]){
       const button=document.createElement('button');button.type='button';
-      button.textContent=apply?'Apply credit':'Pay with coins';
+      button.textContent=apply?'Apply credit':enabled('requireMaterials')?'Use materials and coins':'Pay with coins';
       button.onclick=event=>{event.stopPropagation();reviewProject(actor,id,apply).catch(e=>ui.notifications.error(e.message));};
       controls.append(button);
     }

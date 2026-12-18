@@ -25,11 +25,15 @@ export const SETTINGS_GROUPS=[
     n('relicGiftSchedule','Gift Unlock Schedule','Comma-separated level:tier pairs (minor, major, grand).',String,'1:minor,5:minor,9:major,13:major,17:grand')
   ]},
   {title:'Crafting Credit',entries:[
-    b('craftSalvage','Enable Crafting Credit','Show the balance on the Crafting tab. Count Crafting Materials treasure and stored credit. Selling materials removes their credit. Salvage pays credit instead of stored parts. GM awards foraging and found materials. Apply credit optionally on Craft cards.'),
+    b('craftSalvage','Enable Crafting Credit','Show the balance on the Crafting tab. Count Crafting Materials treasure and stored credit. Selling materials removes their credit. Physical salvage counts once, while carried. GM awards foraging and found materials. Apply credit optionally on Craft cards.'),
+    b('physicalCredit','Item-backed Crafting Credit','Award actual inventory materials for found goods, foraging, salvage and change. Existing stored balances can be converted from Manage credit.',true,'craftSalvage'),
     b('krisTradeGoods',"Use Kris's Compendium of Trade Goods","With the PF2e edition active, priced treasure from Trade Goods counts toward Crafting Credit at its listed unit value. Armaments are excluded.",false,'craftSalvage')
   ]},
   {title:'Salvage',entries:[
-    b('salvageEnabled','Enable Salvage','GM character sheet tool with independent material balances, recipes and history. No crafting rules required.')
+    b('salvageEnabled','Enable Salvage','Allow character owners to dismantle eligible inventory items.'),
+    b('salvageApproval','Require GM Approval for Salvage','Send player requests to the GM in chat. The GM reviews and rolls for the character.',false,'salvageEnabled'),
+    b('inventorySalvage','Recover Inventory Materials','Create physical Crafting Materials instead of depositing abstract salvage value.',true,'salvageEnabled'),
+    b('requireMaterials','Require Crafting Materials','Require matching inventory materials at payment on Craft cards and advanced projects. Their value reduces the bill. Independent of Salvage and Crafting Credit.')
   ]},
   {title:'Advanced Crafting & Invention',entries:[
     b('advancedCrafting','Enable Crafting Project Ledger','Required for the advanced workflow. Disabling it preserves projects and restores native Craft.'),

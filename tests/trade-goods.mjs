@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {balanceOf,planCredit,consumeStock,materialUnit} from '../scripts/credit.mjs';
 import {syncGuide} from '../scripts/handbook.mjs';
 test('Trade Goods follow source, settings, price, quantity and payment',async()=>{
-  const settings={craftSalvage:true,krisTradeGoods:false};
+  const settings={craftSalvage:true,physicalCredit:false,krisTradeGoods:false};
   const mod={active:true};
   globalThis.game={settings:{get:(_,k)=>settings[k]},modules:new Map([['kctg-2e',mod]])};
   const source='Compendium.kctg-2e.kctg-2e.Item.0123456789abcdef';

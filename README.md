@@ -173,3 +173,17 @@ Kingdom Building, Camping & Weather (pf2e-kingmaker-tools) is optional. No insta
 | Legendary | 15 | 34 | Master | 54 | 8 | 6 | 10 | 4 | +2 | 50% |
 
 These are homebrew construction values. Each building upgrades from its predecessor. The crafting project saves the facility tier at approval. Removing or upgrading a building affects new projects. The integration reads settlement tokens and never charges kingdom resources itself. Manual tier selection remains available. Tested against the 6.4.1 structure schema and simulated Foundry documents. Live settlement placement still requires verification.
+
+## Workshop boards and scenes
+
+1. The GM enables **Workshop Boards & Scenes** in PF2E Homebrew Rules and reloads. Open **Actors → Workshops** or **Advanced Crafting → Workshops**. The macro `game.modules.get("pf2e-gestalt").api.openWorkshops()` opens the same directory.
+2. Choose **New workshop** for an independent location or select an eligible completed Kingmaker workshop. A standalone workshop has its own name and tier. A city board belongs to the placed settlement token. Replacing that token with a new document creates a separate workshop.
+3. Choose a lot and a station from the menu, or drop an item from **Workshop Upgrades** on a lot. Click **Install / move**. Installation records a GM-approved facility improvement. Prices are suggestions. Handle purchases separately. The board does not consume an inventory item, mint a refund or charge kingdom resources.
+4. Select **Create scene** now or later. Installations move and remove their linked tiles automatically. **Sync scene** repairs missing tiles. **View scene** opens the map for the GM without activating it for players. The locked floor and stations are managed tiles. Keep custom decorations on separate tiles. Deleting the scene does not erase the layout.
+5. Select a named workshop when starting an advanced project. Enable **Workshop Benefits**, check and time options as desired. The approval dialog previews applicable fabrication bonuses. Projects retain the approved setup when the layout changes. In Salvage, select an installed Reclamation Station before rolling.
+
+Each improvement takes one lot. The Standard, Specialized, Advanced, Masterwork and Legendary boards have 2, 4, 6, 8 and 12 lots. Moving an existing upgrade never duplicates it. The forge pairs with the anvil. The tool rack pairs with a relevant production station or reclamation station. The library pairs with the power core. Only shared edges count.
+
+Tier and station check improvements combine as one circumstance modifier capped at +3. Station time savings are capped at 75% and apply after tier reductions, with a 30-minute minimum. Library and core RP savings do not double the Research Institute discount. The Salvage bonus is capped at +2. These are optional homebrew rules. Specialties use item type, traits and category or name matching. The GM confirms suitability.
+
+Assets include a locally packaged AI-generated workshop floor and 16 station illustrations. The module makes no external image requests. Use Node 24 and @foundryvtt/foundryvtt-cli 3.0.5 to regenerate the actor and upgrade packs with tools/build-workshops.mjs and tools/build-upgrades.mjs.

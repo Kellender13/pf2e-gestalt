@@ -1,3 +1,5 @@
+import {facilities} from './workshops.mjs';
+import {effects} from './workshop-rules.mjs';
 import { paymentLocks as locks, receipt, balanceOf } from './credit.mjs';
 import { MODULE_ID } from './constants.mjs';
 import { settingActive as enabled } from './settings.mjs';
@@ -38,11 +40,11 @@ function checkItem(actor,item) {
   if(rank<(level>=16?4:level>=9?3:1))throw Error('Crafting proficiency is too low for the item level.');
   return {rank,level};
 }
-async function roll(actor,dc,label) {
+async function roll(actor,dc,label,bonus=0) {
   const stat=actor.skills?.crafting;
   const check=stat?.check??stat;
   if(!check?.roll)throw Error('Native Crafting statistic unavailable.');
-  const result=await check.roll({dc:{value:dc},label,extraRollOptions:['action:salvage']});
+  const result=await check.roll({dc:{value:dc},label,extraRollOptions:['action:salvage'],modifiers:bonus?[new game.pf2e.Modifier({label:'Reclamation Station',modifier:bonus,type:'circumstance'})]:[]});
   if(!result)return null;
   if(![0,1,2,3].includes(result.degreeOfSuccess))throw Error('Crafting check did not return a degree of success.');
   return result.degreeOfSuccess;
@@ -160,7 +162,7 @@ async function database(actor){
   await game.settings.set(MODULE_ID,'salvageRecipes',{entries});
 }
 
-export function salvagePreview(actor,itemId,quantity) {
+export function salvagePreview(actor,itemId,quantity,location="") {
     requireGM(actor);
     const item=actor.items.get(itemId);if(!item)throw Error('Item not found.');
     const {level}=checkItem(actor,item);
@@ -177,20 +179,23 @@ export function salvagePreview(actor,itemId,quantity) {
     validateRates(rates);
     const basis=Math.min(cp,paid??cp);
     if(!Number.isSafeInteger(basis)||basis>Number.MAX_SAFE_INTEGER/100)throw Error('Invalid salvage price.');
-    return {asCredit:enabled("craftSalvage"),itemId,name:item.name,stock,q,dc:DC[level],material,secondary,rates,values:rates.map(n=>Math.floor(basis*n/100))};
+    const room=location?facilities().find(r=>r.key===location):null;
+    const bonus=room?.layout?effects(room).salvage:0;
+    if(location&&!bonus)throw Error('Reclamation Station unavailable.');
+    return {location,bonus,asCredit:enabled("craftSalvage"),itemId,name:item.name,stock,q,dc:DC[level],material,secondary,rates,values:rates.map(n=>Math.floor(basis*n/100))};
 }
 
 export async function salvage(actor,itemId,quantity,preview) {
   return locked(actor,async s=>{
     const quote=preview??salvagePreview(actor,itemId,quantity);
     function verify(){
-      if(JSON.stringify(quote)!==JSON.stringify(salvagePreview(actor,itemId,quantity))||
+      if(JSON.stringify(quote)!==JSON.stringify(salvagePreview(actor,itemId,quantity,quote.location))||
          JSON.stringify(getState(actor))!==JSON.stringify(s))
         throw Error('Inventory or ledger changed. Review salvage again.');
     }
     verify();
     const item=actor.items.get(itemId);
-    const outcome=await roll(actor,quote.dc,'Salvage: '+quote.q+' × '+quote.name);
+    const outcome=await roll(actor,quote.dc,'Salvage: '+quote.q+' × '+quote.name,quote.bonus);
     if(outcome===null)return;
     verify();
     const value=quote.values[outcome], left=quote.stock-quote.q;
@@ -261,12 +266,13 @@ export async function openSalvage(actor){
       else if(a.action==='salvage'){
         const choices=actor.items.filter(eligible).map(i=>[i.id,i.name+' × '+(i.quantity??1)]);
         if(!choices.length)throw Error('No physical items in inventory.');
-        const b=await ask('Salvage equipment',select('item','Inventory item',choices)+input('qty','Quantity','number','1'),[['preview','Preview'],['cancel','Cancel']]);
+        const stations=enabled('workshopBoardsEnabled')?facilities().filter(r=>r.layout&&effects(r).salvage):[];
+        const b=await ask('Salvage equipment',(stations.length?select('location','Station',[['','No station'],...stations.map(r=>[r.key,r.label+' +'+effects(r).salvage])]):'')+select('item','Inventory item',choices)+input('qty','Quantity','number','1'),[['preview','Preview'],['cancel','Cancel']]);
         if(b?.action!=='preview')continue;
-        const p=salvagePreview(actor,b.item,Number(b.qty));
+        const p=salvagePreview(actor,b.item,Number(b.qty),b.location??'');
         const rows=outcomes.map((label,i)=>
           '<tr><td>'+label+'</td><td>'+p.values[i]+' cp<br>'+(p.asCredit?'Credit':esc(split(p,p.values[i]).map(m=>m.name+' '+m.cp+' cp').join(', ')))+'</td></tr>').join('');
-        const c=await ask('Confirm salvage','<p>Crafting DC '+p.dc+' • '+(p.asCredit?'Crafting Credit only':esc(describe(p))+' • Salvage value only')+'</p><table>'+rows+'</table>'+
+        const c=await ask('Confirm salvage','<p>Crafting DC '+p.dc+' • Station +'+p.bonus+' • '+(p.asCredit?'Crafting Credit only':esc(describe(p))+' • Salvage value only')+'</p><table>'+rows+'</table>'+
           '<p>Every result destroys '+p.q+' × '+esc(p.name)+'. Remaining quantity: '+(p.stock-p.q)+'.</p>'+
           checkbox('confirm','I understand this is permanent'),[['cancel','Cancel'],['salvage','Roll and salvage']]);
         if(c?.action==='salvage'&&c.confirm){

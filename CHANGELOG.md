@@ -1,5 +1,9 @@
 # Changes
 
+## 1.3.0 — Workshop boards and scenes
+
+Added 16 upgrade items, automatic workstation tiles, adjacency effects, named workshop projects, salvage stations and five optional Kingmaker settlement structures.
+
 ## 1.1.2 — Organized settings and granular crafting options
 
 - Group native module settings by character progression, companions, relics, crafting and integrations.

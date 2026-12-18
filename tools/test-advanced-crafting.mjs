@@ -57,7 +57,7 @@ test('pricing, critical discount and time reductions are independently selectabl
 });
 
 test('optional city workshops require an active module, GM approval and a completed visible structure',async()=>{
-  const {cityWorkshops}=await import('../scripts/advanced-crafting.mjs');
+  const {cityWorkshops}=await import('../scripts/workshops.mjs');
   const km='pf2e-kingmaker-tools',mod='pf2e-gestalt';
   const options=new Set(['advancedCrafting','craftWorkshops','craftCityWorkshops','craftWorkshopTime','craftFormulaSpeed']);
   const block={x:0,y:0,width:300,height:300,flags:{[km]:{settlementBlockDrawing:'b'}}};

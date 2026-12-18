@@ -1,3 +1,5 @@
+import {facilities,openWorkshops} from './workshops.mjs';
+import {effects} from './workshop-rules.mjs';
 import { paymentLocks as locks, receipt, creditSplit, balanceOf, planCredit, consumeStock } from './credit.mjs';
 import { MODULE_ID } from './constants.mjs';
 import { settingActive as enabled } from './settings.mjs';
@@ -101,11 +103,11 @@ async function pay(actor,cp) {
 async function refund(actor,cp) {
   if(cp>0)await actor.inventory.addCoins({gp:Math.floor(cp/100),sp:Math.floor(cp%100/10),cp:cp%10});
 }
-async function roll(actor,dc,label,workshop=0) {
+async function roll(actor,dc,label,workshop=0,extra=0) {
   const stat=actor.skills?.crafting;
   const check=stat?.check??stat;
   if(!check?.roll)throw Error('Native Crafting statistic unavailable.');
-  const bonus=enabled('craftWorkshopCheck')?WORKSHOPS[workshop][0]:0;
+  const bonus=enabled('craftWorkshopCheck')?Math.min(3,WORKSHOPS[workshop][0]+extra):0;
   // PF2e applies degree adjustments, natural 1/20 and the actor's native modifiers.
   const modifiers=bonus?[new game.pf2e.Modifier({label:'Crafting workshop',modifier:bonus,type:'circumstance'})]:[];
   const result=await check.roll({dc:{value:dc},label,extraRollOptions:['action:craft'],modifiers});
@@ -119,38 +121,16 @@ function target(s,id) {
   return p;
 }
 function assertPhase(p,phase) {if(p.phase!==phase)throw Error('Project is not ready for this operation.');}
-// Read-only adapter for Kingdom Building, Camping & Weather 6.4.1.
-// No imports, hooks or document writes in the external module.
-export function cityWorkshops(){
-  const km='pf2e-kingmaker-tools';
-  if(!game.user?.isGM||!game.modules?.get(km)?.active||!enabled('craftCityWorkshops'))return [];
-  const result=[];
-  for(const scene of game.scenes?.contents??[]){
-    const blocks=(scene.tiles?.contents??[]).filter(b=>!b.hidden&&b.flags?.[km]?.settlementBlockDrawing!=null);
-    if(!blocks.length)continue;
-    for(const t of scene.tokens?.contents??[]){
-      if(t.hidden)continue;
-      const actor=t.actor, tier=actor?.flags?.[MODULE_ID]?.workshopTier;
-      const rules=actor?.flags?.[km]?.structureData;
-      if(actor?.type!=='npc'||!Number.isInteger(tier)||tier<1||tier>5||!rules?.id?.startsWith('homebrew-workshop-'))continue;
-      const hp=actor.system?.attributes?.hp;
-      if(!(hp?.max>0&&hp.value>=hp.max)||actor.itemTypes?.condition?.some(c=>c.slug==='slowed'))continue;
-      const size=scene.grid.size;
-      if(!blocks.some(b=>t.x>=b.x&&t.y>=b.y&&t.x+t.width*size<=b.x+b.width&&t.y+t.height*size<=b.y+b.height))continue;
-      result.push({key:'city:'+t.uuid,label:scene.name+' / '+(t.name||actor.name)+' ('+t.x+', '+t.y+')',tier});
-    }
-  }
-  return result.sort((a,b)=>a.label.localeCompare(b.label));
-}
 export async function startProject(actor,{uuid,quantity=1,formula=false,workshop=0,dcAdjustment=0,complexity=-1,researchInstitute=false}) {
   return locked(actor,async s=>{
     const item=await fromUuid(uuid);
     if(!item||item.actor||!item.system)throw Error('Use a world or compendium item UUID, not an owned item.');
     const {rank,level}=checkItem(actor,item);
     let city=null;
-    if(String(workshop).startsWith('city:')){
-      city=cityWorkshops().find(c=>c.key===workshop);
-      if(!city)throw Error('That city workshop is no longer available. Reopen the project dialog.');
+    if(/^(city|shop):/.test(String(workshop))){
+      if(!enabled('craftWorkshops'))throw Error('Workshop benefits disabled.');
+      city=facilities().find(c=>c.key===workshop);
+      if(!city)throw Error('That workshop is no longer available. Reopen the project dialog.');
       workshop=city.tier;
     }
     quantity=integer(quantity,1,1000);workshop=enabled('craftWorkshops')?integer(workshop,0,5):0;
@@ -166,11 +146,27 @@ export async function startProject(actor,{uuid,quantity=1,formula=false,workshop
     if(catalogIndex>=0&&!known&&enabled('craftResearch'))complexity=Math.max(complexity,[1,1,0,2,3][catalogIndex]);
     const eng=inventor(actor), retail=priceCP(item,quantity);
     if(retail<=0)throw Error('Set a positive market price on the source item first.');
-    const p={id:foundry.utils.randomID(),uuid,name:item.name,source,rank,level,quantity,retail,formula,workshop,city,eng,
+    const upgrades=city?.layout?effects(city,item):null;
+    const p={upgrades,id:foundry.utils.randomID(),uuid,name:item.name,source,rank,level,quantity,retail,formula,workshop,city,eng,
       hours:craftHours(rank,actor.level,level,formula,eng&&enabled('craftInventorSpeed'),workshop,{accelerated:enabled('craftAccelerated'),familiarity:enabled('craftFamiliarity'),formulaSpeed:enabled('craftFormulaSpeed'),workshopTime:enabled('craftWorkshopTime')}),worked:0,days:0,rp:0,researchWorked:0,complexity,
       researchTime:Math.max(.5,2*(eng&&enabled('craftInventorSpeed')?(actor.level>=7?.5:.75):1)*(enabled('craftWorkshopTime')?WORKSHOPS[workshop][1]:1)),
       rpGoal:complexity<0?0:Math.max(1,COMPLEXITY[complexity][0]-(enabled('craftResearchInstitute')&&researchInstitute?1:0)),
       dc:DC[level]+integer(dcAdjustment,-10,10),phase:complexity<0?'fabrication':'research',loss:0,critical:false};
+    if(upgrades){
+      if(enabled('craftWorkshopTime')){
+        p.hours=Math.max(.5,p.hours*(100-upgrades.time)/100);
+        if(upgrades.research)p.researchTime=Math.max(.5,p.researchTime*.8);
+      }
+      if(p.rpGoal&&upgrades.rp&&enabled('craftResearchInstitute')&&!researchInstitute)p.rpGoal=Math.max(1,p.rpGoal-1);
+      const active=upgrades.names.map(esc).join(', ')||'No matching production stations';
+      const bonus=enabled('craftWorkshopCheck')?Math.min(3,WORKSHOPS[workshop][0]+upgrades.check):0;
+      if(!await foundry.applications.api.DialogV2.confirm({window:{title:'Approve workshop benefits'},
+        content:'<p>'+esc(city.label)+'</p><p>'+active+'</p><p>Fabrication +'+bonus+' · '+p.hours.toFixed(2)+' hours</p>'+
+          (p.rpGoal?'<p>Research '+p.rpGoal+' RP · '+p.researchTime.toFixed(2)+' hours per check</p>':''),
+        rejectClose:false}))return;
+      const current=facilities().find(r=>r.key===city.key);
+      if(!current||current.tier!==city.tier||JSON.stringify(current.layout)!==JSON.stringify(city.layout))throw Error('Workshop changed. Review it again.');
+    }
     s.projects.push(p);await save(actor,s);return p;
   });
 }
@@ -197,20 +193,20 @@ export async function checkProject(actor,id,{genius=false}={}) {
     };
     if(p.phase==='research') {
       if(p.researchWorked<p.researchTime)throw Error('Complete the research hours first.');
-      const outcome=await roll(actor,p.dc+COMPLEXITY[p.complexity][1],'Research: '+p.name,p.workshop);
+      const outcome=await roll(actor,p.dc+COMPLEXITY[p.complexity][1],'Research: '+p.name,p.workshop,p.upgrades?.research);
       if(outcome===null)return;
       p.rp=researchProgress(p.rp,promote(outcome),p.eng&&enabled('craftInventorResearch')&&actor.level>=3);
       p.researchWorked=0;if(p.rp>=p.rpGoal)p.phase='fabrication';
     } else if(p.phase==='fabrication') {
       if(p.worked<p.hours)throw Error('Complete the crafting hours first.');
-      const outcome=await roll(actor,p.dc,'Fabricate: '+p.name,p.workshop);
+      const outcome=await roll(actor,p.dc,'Fabricate: '+p.name,p.workshop,p.upgrades?.check);
       if(outcome===null)return;
       p.worked=0;
       if(outcome===0&&enabled('craftFailureLoss'))p.loss+=Math.ceil(p.retail*.025);
       if(outcome>=2){p.critical=outcome===3;p.phase=fabricationNext(p);}
     } else if(p.phase==='refinement') {
       if(p.worked<p.researchTime)throw Error('Complete the refinement hours first.');
-      const outcome=await roll(actor,p.dc,'Refine: '+p.name,p.workshop);
+      const outcome=await roll(actor,p.dc,'Refine: '+p.name,p.workshop,p.upgrades?.research);
       if(outcome===null)return;
       p.worked=0;
       if(promote(outcome)>=2)p.phase='payment';
@@ -347,6 +343,7 @@ export async function openAdvancedCrafting(actor) {
     const base=(inventor(actor)&&enabled('craftInventorSlots')?'<p>Prototype slots: '+prototypeSlots(actor.level)+'; installed: '+(mounted||'none')+'</p>':'')+'<p>Crafting Credit: '+gp(balanceOf(actor,s))+' | Completed projects: '+s.projects.filter(p=>p.phase==='complete').length+' | Known designs: '+s.designs.length+'</p><ul>'+rows+'</ul>';
     if(!game.user.isGM){await ask('Advanced Crafting — '+actor.name,base+'<p>Ask the GM to approve and advance projects.</p>',[['close','Close']]);return;}
     const buttons=[['start','New project'],['work','Log hours'],['check','Roll check'],['field','Approve field test'],['finish','Complete'],['cancelProject','Cancel project'],['close','Close']];
+    if(enabled('workshopBoardsEnabled'))buttons.splice(-1,0,['workshops','Workshops']);
     if(enabled('craftSalvage')&&enabled('craftHarvesting'))buttons.splice(-1,0,['materials','Award materials']);
     if(enabled('craftReverseEngineering'))buttons.splice(-1,0,['formula','Reverse engineer']);
     if(enabled('craftCatalog'))buttons.splice(-1,0,['catalog','Import homebrew items']);
@@ -355,9 +352,10 @@ export async function openAdvancedCrafting(actor) {
     const a=await ask('Advanced Crafting — '+actor.name,base+select('id','Project',list.map(p=>[p.id,p.name+' — '+p.phase]))+input('hours','Work hours','number','2')+(inventor(actor)&&enabled('craftInventorGenius')&&actor.level>=19?checkbox('genius','Use Genius Inventor if this research/refinement succeeds'):'') ,buttons);
     if(!a||a.action==='close')return;
     try{
+      if(a.action==='workshops'){await openWorkshops();continue;}
       if(a.action==='start'){
         const b=await ask('Approve crafting project',input('uuid','World / compendium item UUID')+input('quantity','Quantity','number','1')+checkbox('formula','Known formula')+
-          select('workshop','Workshop',WORKSHOPS.map((_,i)=>[i,['Portable toolkit','Standard','Specialized','Advanced','Masterwork','Legendary'][i]]).concat(cityWorkshops().map(c=>[c.key,c.label])))+
+          select('workshop','Workshop',WORKSHOPS.map((_,i)=>[i,['Portable toolkit','Standard','Specialized','Advanced','Masterwork','Legendary'][i]]).concat(enabled('craftWorkshops')?facilities().map(c=>[c.key,c.label]):[]))+
           input('dcAdjustment','DC adjustment','number','0')+select('complexity','Project type',[[-1,'Fabrication'],...(enabled('craftResearch')?[1,3,5,8,12].map((n,i)=>[i,'Invention — '+n+' RP']):[])])+
           (enabled('craftResearchInstitute')?checkbox('researchInstitute','Research institute'):'')+checkbox('approved','I verified access, feats, tools, batch size and requirements'),[['approve','Start'],['cancel','Cancel']]);
         if(b?.action==='approve'&&b.approved)await startProject(actor,b);

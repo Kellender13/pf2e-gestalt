@@ -1,7 +1,7 @@
 {
   "id": "pf2e-gestalt",
   "title": "PF2E Homebrew Rules",
-  "description": "Dual Class, Ancestry Paragon, Skill Paragon, and a Relic Manager for PF2e 8.7.0–8.7.2. Includes Creative Spark and Elements of Creation in the relic catalog. Optional enhanced companion equipment and barding runes. Optional half-price crafting on critical success. Optional persistent advanced crafting, invention projects and generic homebrew equipment catalog. Organized settings and granular crafting rule controls. Includes a Crafting Materials compendium and optional inventory-backed Crafting Credit.",
+  "description": "Dual Class, Ancestry Paragon, Skill Paragon, and a Relic Manager for PF2e 8.7.0–8.7.2. Includes Creative Spark and Elements of Creation in the relic catalog. Optional enhanced companion equipment and barding runes. Optional half-price crafting on critical success. Optional persistent advanced crafting, invention projects and generic homebrew equipment catalog. Organized settings and granular crafting rule controls. Includes a Crafting Materials compendium and optional inventory-backed Crafting Credit. Includes workshop boards, scenes, upgrades and optional Kingmaker city structures.",
   "version": "1.3.0",
   "compatibility": {
     "minimum": "14",
@@ -20,7 +20,8 @@
     "scripts/module.mjs"
   ],
   "styles": [
-    "styles/dual-class.css"
+    "styles/dual-class.css",
+    "styles/workshops.css"
   ],
   "languages": [
     {
@@ -81,6 +82,17 @@
       "label": "City Workshops",
       "path": "packs/city-workshops",
       "type": "Actor",
+      "system": "pf2e",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER"
+      }
+    },
+    {
+      "name": "workshop-upgrades",
+      "label": "Workshop Upgrades",
+      "path": "packs/workshop-upgrades",
+      "type": "Item",
       "system": "pf2e",
       "ownership": {
         "PLAYER": "OBSERVER",

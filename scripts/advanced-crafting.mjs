@@ -20,7 +20,7 @@ export function researchProgress(points, outcome, inventor=false) {
 }
 export function salvageValue(cp,outcome,paid=null) {
   if (!Number.isSafeInteger(cp)||cp<0||![0,1,2,3].includes(outcome)) throw Error('Invalid salvage estimate');
-  return Math.floor(Math.min(cp,paid===null?cp:Math.max(0,paid))*[.1,.25,.5,.6][outcome]);
+  return Math.floor(Math.min(cp,paid===null?cp:Math.max(0,paid))*[0,.5,.75,1][outcome]);
 }
 export const QUALITY = [
   ['Reinforced',1,'Item HP +20% (where applicable).'],

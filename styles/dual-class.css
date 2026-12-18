@@ -115,3 +115,11 @@
 }
 .hbr-credit-panel small { display: block; margin-top: 3px; font-size: 12px; }
 .hbr-credit-panel button { width: auto; flex: 0 0 auto; }
+
+.hbr-mods { margin: 4px 0 10px; min-width: 0; grid-column: 1 / -1; }
+.hbr-mods > div { display: flex; align-items: center; gap: 5px; margin-block: 4px; }
+.hbr-mods > div > span { flex: 1 1 auto; }
+.hbr-mods > div > select { min-width: 0; flex: 2 1 50%; }
+.hbr-mods > div > button { width: auto; flex: none; }
+.hbr-mods > p { padding: 6px; text-align: center; border: 1px dashed currentColor; border-radius: 4px; }
+.hbr-mods.hbr-hover { outline: 2px solid #b18441; background: #b1844122; }

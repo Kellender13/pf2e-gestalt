@@ -40,19 +40,22 @@ export function facilities(){
 const sceneFor=room=>game.scenes.contents.find(s=>s.flags?.[MODULE_ID]?.workshopKey===room.key);
 export function desiredTiles(room,scene){
   const cols=COLS[room.tier], rows=SLOTS[room.tier]/cols;
-  const {width:w,height:h}=scene, x=scene.dimensions?.sceneX??0,y=scene.dimensions?.sceneY??0;
+  const d=scene.dimensions;
+  const w=d?.sceneWidth??scene.width,h=d?.sceneHeight??scene.height;
+  const x=d?.sceneX??0,y=d?.sceneY??0;
   const level=scene.levels?.contents?.[0]?.id;
-  const tile=(id,name,src,left,top,width,height,sort)=>({
-    name,texture:{src},x:Math.round(x+left),y:Math.round(y+top),width:Math.round(width),height:Math.round(height),
+  const tile=(id,name,src,cx,cy,width,height,sort)=>({
+    // V14 positions the tile at its anchor, including when updating a legacy scene.
+    name,texture:{src},anchorX:0.5,anchorY:0.5,x:x+cx,y:y+cy,width:Math.round(width),height:Math.round(height),
     sort,elevation:-1,locked:true,...(level?{levels:[level]}:{}),flags:{[MODULE_ID]:{workshopKey:room.key,station:id}}
   });
-  const list=[tile('floor','Workshop floor',ART+'floor.webp',0,0,w,h,-1000)];
+  const list=[tile('floor','Workshop floor',ART+'floor.webp',w/2,h/2,w,h,-1000)];
   const size=Math.min(w*.72/cols,h*.72/rows,w*.18)*.88;
   room.layout.forEach((id,i)=>{
     const u=upgrade(id);
     if(!u)return;
     const cx=w*(.5+(i%cols-(cols-1)/2)*.20),cy=h*(.5+(Math.floor(i/cols)-(rows-1)/2)*.25);
-    list.push(tile(id,u.name,u.img,cx-size/2,cy-size/2,size,size,-500+i));
+    list.push(tile(id,u.name,u.img,cx,cy,size,size,-500+i));
   });
   return list;
 }

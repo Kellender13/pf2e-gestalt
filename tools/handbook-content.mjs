@@ -57,6 +57,15 @@ export function chapters(manifest,notes,buildings,materials){
     'Enable Relic Manager. On the owned physical item, open Details and check Relic. Choose aspects, then gifts. The GM can delegate each choice separately. Players use Relic choices on the item.',
     table(['Default level','1','5','9','13','17'],[['Gift tier','Minor','Minor','Major','Major','Grand']],[.25,.15,.15,.15,.15,.15]),
     tip('Owned relics follow the bearer’s level. World items use a planning level. Enable PF2e Relics for the full catalog.'));
+  chapter('modifications','Characters','Install item modifications','tools',
+    'In Companions & Equipment, the GM can enable Equipment Modifications and Inventor Modifications separately. Reload and open an owned single weapon, suit of armor or shield. Split stacked targets first.',
+    h('Attach an inventory item'),
+    'Drag a compatible part from the same character onto the target inventory row or its Details → Modifications panel. You can also select a part there and press Install. Confirm to move one unit onto the item. View opens its sheet. Remove returns the part to inventory.',
+    table(['Part','Target','Result'],[['Armor Latches','Armor without noisy','Adds noisy while installed'],['Weapon Siphon','Melee weapon','Open the part to use bomb effects'],['Shield Boss','Compatible shield','Native attached weapon'],['Bayonet','Compatible firearm or crossbow','Native attached weapon']],[.27,.33,.40]),
+    'Allow one adjustment per item. Normally spend 10 minutes with a repair kit to add or remove it. Apply special requirements and activation effects separately.',
+    h('Inventor innovations'),
+    'Use the weapon or armor linked by the class. Drag a compatible entry from PF2e Class Features onto the panel or choose an open slot. Initial, breakthrough and revolutionary slots require the matching class features at levels 1, 7 and 15. PF2e applies the feature rules.',
+    tip('Class grants are shown for reference. Resolve Reconfigure or retraining before removing a module-added feature. Construct companions use a separate actor. This panel does not modify them.'));
   chapter('projects','Crafting','From formula to finished item','anvil',
     'The GM manages projects on the character’s Advanced Crafting sheet. Owners can inspect progress. Use one GM editor per transaction.',
     h('1   Approve the project'),
@@ -116,7 +125,7 @@ export function chapters(manifest,notes,buildings,materials){
     table(['Tier','Lots','Check bonus','Time saved'],TIERS.slice(1).map((n,i)=>[n,SLOTS[i+1],'+'+WORKSHOPS[i+1][0],(1-WORKSHOPS[i+1][1])*100+'%']),[.35,.15,.25,.25]),
     tip('Choose the named facility when approving a project. A manual tier provides only the base benefit. The approval preview shows the stations that match the project.'));
   chapter('scenes','Workshops','Place stations and sync a scene','core',
-    'Use Create scene on the board at any time. A 1600 × 1200 workshop map opens through View scene. This lets the GM inspect it before choosing to activate it for players.',
+    'Use Create scene on the board at any time. For an older map with the floor shifted into a corner, choose Sync scene to recenter the floor and stations. A 1600 × 1200 workshop map opens through View scene. This lets the GM inspect it before choosing to activate it for players.',
     h('Try this six-lot Advanced layout'),
     table(['Left','Center','Right'],[['Tool Rack','Forge','Anvil'],['Reclamation Station','Library','Open lot']],[.33,.34,.33]),
     'The forge and anvil share an edge. The rack is next to both the forge and the reclamation station. For a weapon, the forge saves 20% including adjacency and the rack saves another 10%. Six hours after tier benefits becomes 4.2 hours. The station grants +2 on a Salvage check.',

@@ -23,7 +23,7 @@ export const SETTINGS_GROUPS=[
     n('relicGiftSchedule','Gift Unlock Schedule','Comma-separated level:tier pairs (minor, major, grand).',String,'1:minor,5:minor,9:major,13:major,17:grand')
   ]},
   {title:'Crafting Credit',entries:[
-    b('craftSalvage','Enable Crafting Credit','Show a separate character balance. Salvage pays credit instead of stored parts. GM awards foraging and found materials. Apply credit optionally on Craft cards.')
+    b('craftSalvage','Enable Crafting Credit','Count Crafting Materials treasure and stored credit. Selling materials removes their credit. Salvage pays credit instead of stored parts. GM awards foraging and found materials. Apply credit optionally on Craft cards.')
   ]},
   {title:'Salvage',entries:[
     b('salvageEnabled','Enable Salvage','GM character sheet tool with independent material balances, recipes and history. No crafting rules required.')

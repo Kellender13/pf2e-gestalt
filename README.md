@@ -144,3 +144,13 @@ Enable Crafting Credit in world settings independently of Salvage and Advanced C
 - Only one operator should settle a payment at a time. Clients do not share a transaction lock. Test on a copied world before deployment.
 
 Run `node tests/credit.mjs` and `node tests/salvage-database.mjs` for simulated payments and salvage.
+
+## Crafting Materials
+
+Open Compendium Packs → PF2E Homebrew Rules → Crafting Materials. Drag a stack into a character’s inventory. Each of the 48 treasure entries lists the market price and Crafting Credit **per unit**. The eight folders cover metals, natural fibers and wood, hides and textiles, stone and glass, alchemy and foraging, mechanisms, magical supplies and gems.
+
+With Crafting Credit enabled, two Steel Billets worth 1 GP each add 2 GP of available credit without adding coins. Selling one removes 1 GP of credit and the merchant handles the agreed price in money. A discounted sale still removes the entire unit’s credit. Dropping or transferring an item does not mint coins. **Sell All Treasure includes materials.** Set aside anything you want to keep before using it.
+
+When you choose credit, stored credit is used first, then lower-value materials. The confirmation lists stacks to consume. Spending 0.60 GP from one 1 GP billet leaves 0.40 GP in stored credit. Only physical units can be sold. Direct credit awards and salvage deposits are already stored credit. To award sellable materials, give compendium items instead of also awarding credit. Material stock does not qualify for a second salvage payout.
+
+For maintainers, install @foundryvtt/foundryvtt-cli 3.0.5 as a temporary build dependency and run node tools/build-materials.mjs from the repository root to regenerate and round-trip the pack. The release builder uses the checked-in database.

@@ -19,6 +19,8 @@ const foundryGlobals = {
 const browserGlobals = {
   document: "readonly",
   window: "readonly",
+  structuredClone: "readonly",
+  FormData: "readonly",
   console: "readonly",
   setTimeout: "readonly",
   clearTimeout: "readonly",
@@ -47,11 +49,11 @@ export default [
     }
   },
   {
-    files: ["tools/**/*.mjs"],
+    files: ["tools/**/*.mjs","tests/**/*.mjs"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",
-      globals: nodeGlobals
+      globals: { ...nodeGlobals, ...foundryGlobals, ...browserGlobals, Buffer: "readonly" }
     }
   },
   {

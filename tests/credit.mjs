@@ -7,7 +7,7 @@ globalThis.game={user:{isGM:true},users:[],settings:{get:()=>({entries:[]})}};
 globalThis.ChatMessage={getSpeaker:()=>({}),create:async()=>true};
 globalThis.foundry={utils:{escapeHTML:String}};
 const credit=globalThis.credit=await load('credit');
-const shared='const {paymentLocks:locks,creditSplit,receipt}=globalThis.credit;';
+const shared='const {paymentLocks:locks,creditSplit,receipt,balanceOf,planCredit,consumeStock}=globalThis.credit;';
 const advanced=await load('advanced-crafting',shared);
 const salvage=await load('salvage',shared);
 const flags={};let coins=100,fail=false;
@@ -69,3 +69,41 @@ assert.deepEqual([balance(),coins],[65,20]);
 foundry.applications.api.DialogV2.confirm=async()=>true;
 await click();
 assert.deepEqual([balance(),coins],[15,10]);
+
+// Actual inventory is the source of truth. Merchants handle the coin side.
+function material(id,quantity,unit){
+  const row={id,name:'Steel',quantity,type:'treasure',getFlag:(_,k)=>k==='materialCP'?unit:null,
+    update:async change=>{row.quantity=change['system.quantity'];},
+    delete:async()=>actor.items.delete(id),toObject:()=>({id,quantity:row.quantity,unit})};
+  actor.items.set(id,row);
+}
+actor.createEmbeddedDocuments=async(_,rows,options)=>{
+  if(options?.keepId){for(const r of rows)material(r.id,r.quantity,r.unit);return rows;}
+  return fail?[]:[{id:'crafted'}];
+};
+material('stock',3,100);
+assert.equal(credit.balanceOf(actor),315);
+actor.items.get('stock').quantity=2; // Sale of one unit
+assert.equal(credit.balanceOf(actor),215);
+assert.equal(coins,10); // No second coin payment from the module
+actor.items.delete('stock');
+assert.equal(credit.balanceOf(actor),15);
+material('stock',2,100);
+const stale=credit.planCredit(actor,flags.craftProjects,75);
+actor.items.get('stock').quantity=3;
+await assert.rejects(credit.payCard(actor,{...item,price:75},1,false,75,75,stale.key),/changed/);
+await credit.payCard(actor,{...item,price:75},1,false,75,75);
+assert.equal(actor.items.get('stock').quantity,2);
+assert.equal(balance(),40);
+assert.equal(credit.balanceOf(actor),240);
+fail=true;
+await assert.rejects(credit.payCard(actor,{...item,price:240},1,false,240,240),/creation/);
+assert.equal(credit.balanceOf(actor),240);
+assert.equal(actor.items.get('stock').quantity,2);
+fail=false;
+game.user.isGM=true;
+flags.craftProjects.projects.push({...p,id:'3',retail:240});
+await advanced.completeProject(actor,'3',{useCredit:true});
+assert.equal(credit.balanceOf(actor),0);
+assert.equal(actor.items.has('stock'),false);
+assert.equal(coins,10);

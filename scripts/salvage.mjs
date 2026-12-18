@@ -1,4 +1,4 @@
-import { paymentLocks as locks, receipt } from './credit.mjs';
+import { paymentLocks as locks, receipt, balanceOf } from './credit.mjs';
 import { MODULE_ID } from './constants.mjs';
 import { settingActive as enabled } from './settings.mjs';
 import { variantControls } from './sheet-controls.mjs';
@@ -31,6 +31,7 @@ function priceCP(item,quantity=1) {
   return Math.ceil(cp*quantity/per);
 }
 function checkItem(actor,item) {
+  if(item.getFlag(MODULE_ID,'materialCP'))throw Error('This material is already crafting currency.');
   const rank=rankOf(actor),level=Number(item.level??item.system?.level?.value);
   if(!physicalTypes.includes(item.type)||!Number.isInteger(level)||level<0||level>actor.level||rank<1)throw Error('Item level or crafting proficiency is not eligible.');
   if(item.isCurrency||item.system?.stackGroup==='coins'||item.system?.temporary)throw Error('Currency and temporary items cannot be salvaged.');
@@ -49,7 +50,7 @@ async function roll(actor,dc,label) {
 const outcomes=['Critical failure','Failure','Success','Critical success'];
 const recipes=()=>game.settings.get(MODULE_ID,'salvageRecipes').entries;
 const packId='pf2e.equipment-srd';
-const eligible=i=>physicalTypes.includes(i.type)&&!i.isCurrency&&!i.system?.temporary&&i.system?.stackGroup!=='coins';
+const eligible=i=>physicalTypes.includes(i.type)&&!i.isCurrency&&!i.getFlag?.(MODULE_ID,"materialCP")&&!i.system?.temporary&&i.system?.stackGroup!=='coins';
 const keyFor=i=>i._stats?.compendiumSource||i.sourceId||i.type+':'+(i.slug||i.system?.slug||i.name.toLowerCase());
 
 // Homebrew proportions split a single payout. Each pair is primary, secondary.
@@ -223,7 +224,7 @@ export async function salvage(actor,itemId,quantity,preview) {
       }
       throw error;
     }
-    if(ledger)await receipt(actor,'Salvage · '+quote.name,'Crafting Credit +'+value+' cp · Balance '+ledger.credit+' cp');
+    if(ledger)await receipt(actor,'Salvage · '+quote.name,'Crafting Credit +'+value+' cp · Balance '+balanceOf(actor,ledger)+' cp');
     return value;
   });
 }

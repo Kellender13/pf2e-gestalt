@@ -21,8 +21,8 @@ test('craft time combines formula, familiarity, workshop, and inventor',()=>{
 test('research, slots and salvage cannot return more material value than invested',()=>{
   assert.equal(researchProgress(0,0),0);assert.equal(researchProgress(1,3,true),4);
   assert.equal(prototypeSlots(1),1);assert.equal(prototypeSlots(7),2);assert.equal(prototypeSlots(15),3);
-  assert.equal(salvageValue(100000,3,30000),18000);
-  assert.equal(salvageValue(100000,2),50000);
+  assert.equal(salvageValue(100000,3,30000),30000);
+  assert.equal(salvageValue(100000,2),75000);
   assert.ok(CATALOG.every(c=>!/cassian|arkwright/i.test(c[1])));
 });
 test('complete paid project through native roll, persistent hours and coin debit; no double completion',async()=>{

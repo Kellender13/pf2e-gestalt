@@ -1,8 +1,18 @@
 # PF2E Homebrew Rules
 
+## 1.3.2 — Item modifications
+
+Enable Equipment Modifications or Inventor Modifications in Companions & Equipment. Both start off. Drop a compatible inventory part onto an owned weapon, armor or shield in inventory or use Details → Modifications on its sheet. Confirm to attach one unit. Remove returns it to inventory.
+
+Linked weapon and armor innovations show their Inventor features. Install an eligible Class Features compendium entry into an open slot. Class grants stay protected. PF2e handles native effects. Resolve time, tools, activations and retraining at the table.
+
+Workshop floors and stations now use centered Foundry 14 tile anchors. Open an existing workshop board and choose Sync scene to realign its managed tiles.
+
+Verified with simulated documents and browser interactions. Test on a copied world before campaign use.
+
 Optional integration with Kris's Compendium of Trade Goods (PF2e) is off by default. Activate kctg-2e, enable Crafting Credit and select Use Kris's Compendium of Trade Goods. Drag priced treasure from Trade Goods into inventory. Credit uses the listed price per unit, rounded down to copper. Armaments and coins are excluded.
 
-## Getting started in 1.3.1
+## Crafting and workshops
 
 In Configure Settings → PF2E Homebrew Rules, turn on **Enable Crafting Credit**. Open a character you own and select **Crafting**. The top panel shows available credit, stored value and inventory materials, including a zero balance. Choose **View materials** for details or **Manage credit** as GM. Spending stays optional on Craft cards.
 
@@ -12,7 +22,7 @@ Formerly PF2e Gestalt. The internal module ID (`pf2e-gestalt`), installation man
 
 Dual Class, Ancestry Paragon, Skill Paragon, and item-based relic management for Pathfinder Second Edition in Foundry VTT.
 
-Version **1.3.1**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
+Version **1.3.2**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
 
 ## Requirements
 

@@ -1,11 +1,9 @@
-# PF2E Homebrew Rules 1.3.1
+# PF2E Homebrew Rules 1.3.2
 
-Optional integration with Kris's Compendium of Trade Goods (PF2e) is off by default. Activate kctg-2e, enable Crafting Credit and select Use Kris's Compendium of Trade Goods. Drag priced treasure from Trade Goods into inventory. Credit uses the listed price per unit, rounded down to copper. Armaments and coins are excluded.
+Enable Equipment Modifications or Inventor Modifications in Companions & Equipment. Both start off. Drop a compatible inventory part onto an owned weapon, armor or shield in inventory or use Details → Modifications on its sheet. Confirm to attach one unit. Remove returns it to inventory.
 
-Enable Crafting Credit to see the total, stored credit and material value at the top of the character’s Crafting tab. Players can inspect materials and GMs can award credit. Spending remains optional.
+Linked weapon and armor innovations show their Inventor features. Install an eligible Class Features compendium entry into an open slot. Class grants stay protected. PF2e handles native effects. Resolve time, tools, activations and retraining at the table.
 
-The GM can open Configure Settings → PF2E Homebrew Rules → Open module tools to check pack availability and launch workshops. The directory offers to enable boards when disabled. New Workshop now reads disabled controls during submission, retains incomplete entries for correction and separates scene errors from workshop creation.
+Workshop floors and stations now use centered Foundry 14 tile anchors. Open an existing workshop board and choose Sync scene to realign its managed tiles.
 
-The Rules & Instructions compendium contains the versioned handbook. A GM opening the world refreshes the world journal by default. Edited chapters are kept as local copies. The release includes a printable PDF with the same rules, examples and settings.
-
-Browser form checks and automated tests use simulated Foundry environments. Test on a copied world before upgrading a campaign.
+Verified with simulated documents and browser interactions. Test on a copied world before campaign use.

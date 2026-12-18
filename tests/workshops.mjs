@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
 import {effects,install,UPGRADES} from '../scripts/workshop-rules.mjs';
-import {workshopScene,facilities} from '../scripts/workshops.mjs';
+import {desiredTiles,workshopScene,facilities} from '../scripts/workshops.mjs';
 import {startProject,workProject,checkProject} from '../scripts/advanced-crafting.mjs';
 import {salvagePreview} from '../scripts/salvage.mjs';
 const base={key:'shop:1',label:'River Forge',layout:[],tier:3};
@@ -69,6 +69,11 @@ test('sync only touches managed tiles and keeps scenes isolated',async()=>{
   let room=install(base,0,'forge');
   const scene=await workshopScene(room,true);
   const tile=scene.tiles.contents.find(t=>t.name==='Smith’s Forge');
+  const floor=scene.tiles.contents.find(t=>t.name==='Workshop floor');
+  assert.deepEqual([floor.x,floor.y,floor.anchorX,floor.anchorY],[800,600,.5,.5]);
+  Object.assign(floor,{x:0,y:0,anchorX:0,anchorY:0});
+  await workshopScene(room,true);
+  assert.deepEqual([floor.x,floor.y,floor.anchorX,floor.anchorY],[800,600,.5,.5]);
   const before=tile.x;
   room=install(room,1,'forge');
   await workshopScene(room,true);
@@ -82,4 +87,16 @@ test('sync only touches managed tiles and keeps scenes isolated',async()=>{
   assert.equal(game.scenes.contents[1].tiles.contents.length,3);
   game.user.isGM=false;
   await assert.rejects(workshopScene(base,true),/GM/);
+});
+
+test('centered tile anchors respect scene padding and keep all stations on the floor',()=>{
+  const scene={width:1800,height:1400,dimensions:{sceneX:100,sceneY:100,sceneWidth:1600,sceneHeight:1200}};
+  const [floor,...parts]=desiredTiles({...base,layout:['forge','anvil']},scene);
+  assert.deepEqual([floor.x,floor.y,floor.width,floor.height],[900,700,1600,1200]);
+  assert.equal(parts.length,2);
+  for(const t of parts){
+    assert.deepEqual([t.anchorX,t.anchorY],[.5,.5]);
+    assert.ok(t.x-t.width/2>=100&&t.x+t.width/2<=1700);
+    assert.ok(t.y-t.height/2>=100&&t.y+t.height/2<=1300);
+  }
 });

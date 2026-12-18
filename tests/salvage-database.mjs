@@ -11,7 +11,7 @@ items.some=f=>[...items.values()].some(f);
 const actor={items,type:'character',level:2,isOwner:true,skills:{crafting:{rank:1,roll:()=>result===null?null:{degreeOfSuccess:result}}},
  getFlag:()=>state,setFlag:(_,k,v)=>{if(fail)throw Error('write');state=v}};
 const args=[actor,'id',2];
-assert.deepEqual(preview(...args).values,[10,25,50,60]);
+assert.deepEqual(preview(...args).values,[0,50,75,100]);
 for(const n of [0,-1,1.5,5])assert.throws(()=>preview(actor,'id',n));
 const old=preview(...args);
 entries=[{key:'weapon:bolt',material:'Steel',rates:[0,20,40,80]}];
@@ -43,6 +43,17 @@ Object.assign(item,{name:sword.name,sourceId:sword.key,quantity:2});
 items.set('id',item);
 assert.equal(preview(...args).material,'Iron');
 entries=[];
-assert.equal(await salvage(...args),50);
-assert.deepEqual(state.materials,[{name:'Steel',cp:118},{name:'Leather',cp:12}]);
+assert.equal(await salvage(...args),75);
+assert.deepEqual(state.materials,[{name:'Steel',cp:137},{name:'Leather',cp:18}]);
 assert.equal(state.materials.reduce((n,m)=>n+m.cp,0),state.credit);
+
+for(const [degree,expected] of [0,50,75,100].entries()){
+  result=degree;
+  item.quantity=2;
+  items.set('id',item);
+  const before=state.credit;
+  assert.equal(await salvage(...args),expected);
+  assert.equal(state.credit-before,expected);
+  assert.equal(items.size,0);
+  assert.equal(state.materials.reduce((sum,m)=>sum+m.cp,0),state.credit);
+}

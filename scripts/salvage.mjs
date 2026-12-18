@@ -89,7 +89,7 @@ function recipeFor(item,key=keyFor(item),overrides=null){
   const custom=overrides?overrides.get(key):recipes().find(r=>r.key===key||r.key===item.sourceId);
   if(custom)return custom;
   const [material,secondary]=components(item);
-  return {key,name:item.name,material,secondary,rates:[10,25,50,60]};
+  return {key,name:item.name,material,secondary,rates:[0,50,75,100]};
 }
 export async function standardCatalog(list=recipes()){
   const pack=game.packs?.get(packId);

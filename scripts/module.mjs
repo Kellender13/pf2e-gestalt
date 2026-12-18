@@ -1,3 +1,5 @@
+import { registerCreditHooks } from './credit.mjs';
+import { registerSalvageHooks } from './salvage.mjs';
 import { registerAdvancedCraftingHooks, openAdvancedCrafting, importHomebrewCatalog } from './advanced-crafting.mjs';
 import { registerCraftingHooks } from './crafting.mjs';
 import { registerCompanionTraits, registerCompanionModifiers, registerCompanionHooks, migrateCompanionTraits } from './companions.mjs';
@@ -25,6 +27,8 @@ Hooks.once("setup", () => {
     fail("This release targets PF2e 8.7.0–8.7.2 on Foundry 14. Patches were not enabled.");
     return;
   }
+  registerCreditHooks();
+  registerSalvageHooks();
   if (!game.modules.get("lib-wrapper")?.active) { fail("Install and enable libWrapper."); return; }
   if (game.modules.get("pf2e-dual-class-items")?.active) {
     fail("Disable Dual Class Items (PF2e) before enabling this fork. Both patch the same methods."); return;

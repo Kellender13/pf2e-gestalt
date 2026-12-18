@@ -31,6 +31,10 @@ payload = json.dumps(manifest, indent=2) + '\n'
 files = [root / n for n in ['LICENSE', 'README.md', 'UPSTREAM.md', 'CHANGELOG.md', 'RELICS-AND-IMPORTS.md', 'VALIDATION.md']]
 for directory in ['scripts', 'styles', 'lang']:
     files.extend(f for f in (root / directory).rglob('*') if f.is_file())
+for pack in manifest.get('packs', []):
+    db = root / pack['path']
+    assert (db / 'CURRENT').is_file() and (db / (db / 'CURRENT').read_text().strip()).is_file()
+    files.extend(f for f in db.iterdir() if f.is_file() and f.name not in {'LOCK','LOG','LOG.old'})
 with ZipFile(out / 'pf2e-gestalt.zip', 'w', ZIP_DEFLATED) as archive:
     archive.writestr('pf2e-gestalt/module.json', payload)
     for file in sorted(files):

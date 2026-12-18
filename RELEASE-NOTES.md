@@ -1,3 +1,5 @@
-# PF2E Homebrew Rules 1.1.2
+# PF2E Homebrew Rules 1.2.0
 
-Reorganizes the native settings form into five groups, with a dedicated Advanced Crafting & Invention section and independently selectable rule switches. Existing world settings, projects and items are preserved. Parent switches gate related sub-features; all new child switches default on for backward compatibility. Includes version 1.1.1 native Companion trait fix and all crafting features. Live UI testing pending.
+Adds standalone Salvage and Crafting Credit settings, a searchable salvage recipe database, and 48 sellable materials in eight compendium folders. Optional credit payments use stored credit and then physical materials. Remaining cost is paid in coins. Selling or transferring a stack removes its credit. Sell All Treasure includes these materials.
+
+The previous project credit balance is preserved. Legacy salvage stock is separate. New settings default off unless an existing credit setting is already enabled. Live Foundry UI and merchant testing is pending.

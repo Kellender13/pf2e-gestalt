@@ -35,7 +35,7 @@ test('grouped settings retain original keys and independently gate crafting rule
  const { SETTINGS_GROUPS, settingActive }=await import('../scripts/settings.mjs');
  const keys=SETTINGS_GROUPS.flatMap(g=>g.entries.map(e=>e.key));
  assert.equal(new Set(keys).size,keys.length);
- assert.deepEqual(SETTINGS_GROUPS.map(g=>g.title),['Character Progression','Companions & Equipment','Relics','Advanced Crafting & Invention','Integrations']);
+ assert.deepEqual(SETTINGS_GROUPS.map(g=>g.title),['Character Progression','Companions & Equipment','Relics','Crafting Credit','Salvage','Advanced Crafting & Invention','Integrations']);
  for(const key of ['moduleEnabled','criticalCrafting','advancedCrafting','craftResearch','craftCatalog','companionItems','bardingRunes','relics','pathmuncherBridge'])assert.ok(keys.includes(key));
  settings.set('advancedCrafting',true);
  settings.set('craftCriticalDiscount',false);settings.set('craftProficiencyPricing',true);

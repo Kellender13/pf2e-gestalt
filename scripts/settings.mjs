@@ -22,6 +22,12 @@ export const SETTINGS_GROUPS=[
     n('relicAspectLimit','Default Aspect Limit','Maximum aspects for new relics; individual items may override.',Number,2,{range:{min:1,max:20,step:1}}),
     n('relicGiftSchedule','Gift Unlock Schedule','Comma-separated level:tier pairs (minor, major, grand).',String,'1:minor,5:minor,9:major,13:major,17:grand')
   ]},
+  {title:'Crafting Credit',entries:[
+    b('craftSalvage','Enable Crafting Credit','Count Crafting Materials treasure and stored credit. Selling materials removes their credit. Salvage pays credit instead of stored parts. GM awards foraging and found materials. Apply credit optionally on Craft cards.')
+  ]},
+  {title:'Salvage',entries:[
+    b('salvageEnabled','Enable Salvage','GM character sheet tool with independent material balances, recipes and history. No crafting rules required.')
+  ]},
   {title:'Advanced Crafting & Invention',entries:[
     b('advancedCrafting','Enable Crafting Project Ledger','Required for the advanced workflow. Disabling it preserves projects and restores native Craft.'),
     b('criticalCrafting','Native Craft: Half Price on Critical Success','Standalone native Craft option; applies only when the project ledger is disabled.'),
@@ -42,9 +48,7 @@ export const SETTINGS_GROUPS=[
     b('craftInventorResearch','Inventor: Rapid Development','One bonus RP on successful research checks from level 3.',true,'craftInventor'),
     b('craftInventorSlots','Inventor: Prototype Slots','Track one/two/three installed prototypes at levels 1/7/15.',true,'craftInventor'),
     b('craftInventorGenius','Inventor: Genius Inventor','At level 19, upgrade a successful research/refinement check once per world day.',true,'craftInventor'),
-    b('craftSalvage','Salvaging & Material Credits','Enable reusable crafting-only material credit.',false,'advancedCrafting'),
-    b('craftSalvageItems','Equipment Salvaging','Dismantle equipment for 10/25/50/60% recoverable value.',true,'craftSalvage'),
-    b('craftHarvesting','Creature & Construct Harvesting','Let GMs award harvested material credit.',true,'craftSalvage'),
+    b('craftHarvesting','Creature & Construct Harvesting','Let GMs award harvested material credit.',true,'advancedCrafting'),
     b('craftWorkshops','Workshop Benefits','Enable selected facility modifiers.',false,'advancedCrafting'),
     b('craftWorkshopCheck','Workshop: Check Bonuses','Apply the facility circumstance bonus to Crafting checks.',true,'craftWorkshops'),
     b('craftWorkshopTime','Workshop: Time Reduction','Apply the facility time multiplier.',true,'craftWorkshops'),
@@ -63,6 +67,7 @@ export function settingActive(key) {
   return value===true && (!def?.parent||settingActive(def.parent));
 }
 export function registerSettings() {
+  game.settings.register(MODULE_ID,'salvageRecipes',{scope:'world',config:false,type:Object,default:{entries:[]}});
   for(const group of SETTINGS_GROUPS)for(const {key,name,hint,type,default:defaultValue,range} of group.entries) {
     game.settings.register(MODULE_ID,key,{
       name,hint,scope:'world',config:true,type,default:defaultValue,requiresReload:true,...(range?{range}:{})
@@ -95,7 +100,7 @@ export function groupSettingsUI(html) {
     heading.textContent=group.title;
     first.before(heading);
     if(group.title==='Advanced Crafting & Invention') {
-      const subgroups={"craftProficiencyPricing":"Costs & Discounts","craftAccelerated":"Crafting Time & Risk","craftQuality":"Quality & Research","craftInventor":"Inventor Class Benefits","craftSalvage":"Materials & Salvaging","craftWorkshops":"Workshops","craftCatalog":"Homebrew Catalog"};
+      const subgroups={"craftProficiencyPricing":"Costs & Discounts","craftAccelerated":"Crafting Time & Risk","craftQuality":"Quality & Research","craftInventor":"Inventor Class Benefits","craftWorkshops":"Workshops","craftCatalog":"Homebrew Catalog"};
       for(const [key,label] of Object.entries(subgroups)) {
         const row=root.querySelector('[name="'+MODULE_ID+'.'+key+'"]')?.closest('.form-group');
         if(!row)continue;

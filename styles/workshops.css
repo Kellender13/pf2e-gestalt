@@ -1,0 +1,12 @@
+.hbr-board{display:grid;gap:8px;max-height:65vh;overflow:auto;padding:4px}
+.hbr-board header{font-weight:700;letter-spacing:.04em}
+.hbr-board p{margin:0;font-size:13px}
+.hbr-grid{display:grid;grid-template-columns:repeat(var(--cols),1fr);padding:6% 8%;gap:7px;background-position:center;background-size:100% 100%;border-radius:6px}
+.hbr-grid label{position:relative;cursor:pointer;min-width:0}
+.hbr-grid input{position:absolute;opacity:0;pointer-events:none;inset:0}
+.hbr-grid span{display:grid;justify-items:center;align-content:center;min-height:88px;padding:4px;color:#fff9df;background:#28150782;border:1px dashed #e8cc92;border-radius:4px}
+.hbr-grid input:checked+span,.hbr-grid input:focus-visible+span{outline:3px solid #ffe199;background:#341b09b5}
+.hbr-grid img{height:64px;width:64px;border:none}
+.hbr-grid small{font-size:11px;text-align:center;text-shadow:1px 1px 2px black}
+.hbr-grid b{font-size:23px}
+.hbr-board details li{margin-bottom:5px}

@@ -29,7 +29,7 @@ out.mkdir(exist_ok=True)
 payload = json.dumps(manifest, indent=2) + '\n'
 (out / 'module.json').write_text(payload)
 files = [root / n for n in ['LICENSE', 'README.md', 'UPSTREAM.md', 'CHANGELOG.md', 'RELICS-AND-IMPORTS.md', 'VALIDATION.md']]
-for directory in ['scripts', 'styles', 'lang']:
+for directory in ['scripts', 'styles', 'lang', 'assets']:
     files.extend(f for f in (root / directory).rglob('*') if f.is_file())
 for pack in manifest.get('packs', []):
     db = root / pack['path']

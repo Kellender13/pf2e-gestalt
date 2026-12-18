@@ -55,3 +55,35 @@ test('pricing, critical discount and time reductions are independently selectabl
   assert.equal(craftHours(4,15,7,true,false,0,{formulaSpeed:false}),1);
   assert.equal(craftHours(4,15,15,true,false,5,{workshopTime:false}),2);
 });
+
+test('optional city workshops require an active module, GM approval and a completed visible structure',async()=>{
+  const {cityWorkshops}=await import('../scripts/workshops.mjs');
+  const km='pf2e-kingmaker-tools',mod='pf2e-gestalt';
+  const options=new Set(['advancedCrafting','craftWorkshops','craftCityWorkshops','craftWorkshopTime','craftFormulaSpeed']);
+  const block={x:0,y:0,width:300,height:300,flags:{[km]:{settlementBlockDrawing:'b'}}};
+  const npc={type:'npc',flags:{[km]:{structureData:{id:'homebrew-workshop-advanced'}},[mod]:{workshopTier:3}},
+    system:{attributes:{hp:{value:18,max:18}}},itemTypes:{condition:[]}};
+  const token={uuid:'Scene.A.Token.B',x:100,y:100,height:1,width:1,name:'Forge',actor:npc};
+  const scene={name:'Capital',grid:{size:100},tiles:{contents:[block]},tokens:{contents:[token]}};
+  globalThis.game={user:{isGM:true},modules:new Map(),settings:{get:(_,k)=>options.has(k)},scenes:{contents:[scene]}};
+  assert.deepEqual(cityWorkshops(),[]);
+  game.modules.set(km,{active:true});
+  assert.equal(cityWorkshops()[0].tier,3);
+  options.delete('craftCityWorkshops');assert.deepEqual(cityWorkshops(),[]);options.add('craftCityWorkshops');
+  for(const [obj,key,bad] of [[game.user,'isGM',false],[token,'hidden',true],[block,'hidden',true],[token,'x',301],
+    [npc.system.attributes.hp,'value',17],[npc.itemTypes,'condition',[{slug:'slowed'}]]]){
+    const original=obj[key];obj[key]=bad;assert.deepEqual(cityWorkshops(),[]);obj[key]=original;
+  }
+  let ledger;
+  const actor={uuid:'Actor.test',type:'character',isOwner:true,level:1,skills:{crafting:{rank:1}},
+    getFlag:()=>ledger,setFlag:async(_,key,s)=>{ledger=structuredClone(s);}};
+  globalThis.foundry={utils:{randomID:()=> 'workshopProject'}};
+  globalThis.fromUuid=async()=>({type:'equipment',name:'Test',level:1,system:{},price:{value:{gp:100}},toObject:()=>({system:{}})});
+  const workshop=cityWorkshops()[0].key;
+  const project=await startProject(actor,{uuid:'Item.test',workshop,formula:true});
+  assert.equal(project.hours,6);assert.equal(project.workshop,3);
+  game.modules.delete(km);
+  assert.equal(ledger.projects[0].city.key,workshop);
+  await assert.rejects(startProject(actor,{uuid:'Item.test',workshop}),/no longer available/);
+  assert.equal((await startProject(actor,{uuid:'Item.test',workshop:3,formula:true})).hours,6);
+});

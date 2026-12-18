@@ -1,3 +1,4 @@
+import {openWorkshops,registerWorkshopHooks} from './workshops.mjs';
 import { registerCreditHooks } from './credit.mjs';
 import { registerSalvageHooks } from './salvage.mjs';
 import { registerAdvancedCraftingHooks, openAdvancedCrafting, importHomebrewCatalog } from './advanced-crafting.mjs';
@@ -28,6 +29,7 @@ Hooks.once("setup", () => {
     return;
   }
   registerCreditHooks();
+  registerWorkshopHooks();
   registerSalvageHooks();
   if (!game.modules.get("lib-wrapper")?.active) { fail("Install and enable libWrapper."); return; }
   if (game.modules.get("pf2e-dual-class-items")?.active) {
@@ -57,6 +59,7 @@ Hooks.once("setup", () => {
 Hooks.once("ready", () => {
   if(status.ready) registerCompanionTraits();
   game.modules.get(MODULE_ID).api = {
+    openWorkshops,
     migrateCompanionTraits: () => { if(status.ready) return migrateCompanionTraits(); },
     openAdvancedCrafting: actor => { if(status.ready) return openAdvancedCrafting(actor); },
     importHomebrewCatalog: () => { if(status.ready) return importHomebrewCatalog(); },

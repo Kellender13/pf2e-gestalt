@@ -49,7 +49,9 @@ export const SETTINGS_GROUPS=[
     b('craftInventorSlots','Inventor: Prototype Slots','Track one/two/three installed prototypes at levels 1/7/15.',true,'craftInventor'),
     b('craftInventorGenius','Inventor: Genius Inventor','At level 19, upgrade a successful research/refinement check once per world day.',true,'craftInventor'),
     b('craftHarvesting','Creature & Construct Harvesting','Let GMs award harvested material credit.',true,'advancedCrafting'),
+    b('workshopBoardsEnabled','Workshop Boards & Scenes','GM controls in the Actors directory. Install upgrades and create scenes independently of Kingmaker. Enable Workshop Benefits for crafting projects.'),
     b('craftWorkshops','Workshop Benefits','Enable selected facility modifiers.',false,'advancedCrafting'),
+    b('craftCityWorkshops','Kingmaker City Workshops','Optional. Lists completed City Workshops on settlement blocks when Kingdom Building, Camping & Weather is active. Standalone workshops remain available.',false,'craftWorkshops'),
     b('craftWorkshopCheck','Workshop: Check Bonuses','Apply the facility circumstance bonus to Crafting checks.',true,'craftWorkshops'),
     b('craftWorkshopTime','Workshop: Time Reduction','Apply the facility time multiplier.',true,'craftWorkshops'),
     b('craftResearchInstitute','Workshop: Research Institute','Reduce invention RP requirements by one, minimum one.',true,'craftWorkshops'),
@@ -67,6 +69,7 @@ export function settingActive(key) {
   return value===true && (!def?.parent||settingActive(def.parent));
 }
 export function registerSettings() {
+  game.settings.register(MODULE_ID,'workshopBoards',{scope:'world',config:false,type:Object,default:{rooms:[]}});
   game.settings.register(MODULE_ID,'salvageRecipes',{scope:'world',config:false,type:Object,default:{entries:[]}});
   for(const group of SETTINGS_GROUPS)for(const {key,name,hint,type,default:defaultValue,range} of group.entries) {
     game.settings.register(MODULE_ID,key,{

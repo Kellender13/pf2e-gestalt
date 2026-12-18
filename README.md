@@ -71,7 +71,7 @@ Optional GM world setting, off by default and independent of other variants. On 
 
 ### Advanced Crafting (optional)
 
-Settings are grouped into Character Progression, Companions & Equipment, Relics, Salvage, Advanced Crafting & Invention, and Integrations. All advanced crafting options appear together in the native Configure Settings form. The project ledger is required for advanced project features; standalone native critical crafting and catalog import remain separate. Individual switches control proficiency pricing, critical discount, extra work, accelerated crafting, formula benefit, familiarity, failure material loss, quality, research, field testing, refinement, reverse engineering, Inventor speed/RP/slots/genius, harvesting, workshop bonuses/time/research institute, and catalog. Research, Inventor and workshop switches act as parent toggles for their subordinate options. New subordinate settings default on to preserve existing enabled features. Existing keys and saved world values are unchanged. New project hour estimates use current rules; existing projects retain their stored time estimates, while payment discounts use the current enabled rules. Disabling a feature does not delete completed items, flags or projects.
+Settings are grouped into Character Progression, Companions & Equipment, Relics, Crafting Credit, Salvage, Advanced Crafting & Invention, and Integrations. All advanced crafting options appear together in the native Configure Settings form. The project ledger is required for advanced project features; standalone native critical crafting and catalog import remain separate. Individual switches control proficiency pricing, critical discount, extra work, accelerated crafting, formula benefit, familiarity, failure material loss, quality, research, field testing, refinement, reverse engineering, Inventor speed/RP/slots/genius, harvesting, workshop bonuses/time/research institute, and catalog. Research, Inventor and workshop switches act as parent toggles for their subordinate options. New subordinate settings default on to preserve existing enabled features. Existing keys and saved world values are unchanged. New project hour estimates use current rules; existing projects retain their stored time estimates, while payment discounts use the current enabled rules. Disabling a feature does not delete completed items, flags or projects.
 
 
 Enable **Advanced Crafting** and the desired subordinate switches in Configure Settings → Module Settings. The character sheet's **Advanced Crafting** button opens a persistent project ledger. GMs create/advance projects; owners can view them. Existing native Craft, free/daily crafting, repair, and formulas remain available. The legacy 50%-of-retail native card option is suppressed while Advanced Crafting is enabled. Use the project ledger for discounted crafting, not the native Craft button.
@@ -131,3 +131,16 @@ The **Publish release** GitHub workflow runs checks, builds the assets and publi
 Maintained by Chris Marino. Derived from Brianthas / Bryan H's [Dual Class Items (PF2e)](https://github.com/Brianthas/PF2e-Dual-Class), under the MIT license. Original attribution is retained in [LICENSE](LICENSE) and [UPSTREAM.md](UPSTREAM.md).
 
 Independent community module; not an official PF2e system or upstream release. PF2e Relics and the PF2e system supply referenced game content and retain their own licenses.
+
+
+## Optional Crafting Credit
+
+Enable Crafting Credit in world settings independently of Salvage and Advanced Crafting. The character sheet shows the balance in gp equivalents. It is stored in whole copper units in the existing project credit field, separate from coins. Disabling the rule preserves the balance.
+
+- A GM can open the sheet balance to award the assessed value of foraged or found materials, manual salvage or harvesting. Record a find once. The award does not remove an inventory item or infer its value from a roll.
+- With Salvage enabled, newly salvaged value goes directly to credit. Existing stored parts remain separate. Automatic salvage does not require a second award.
+- On successful paid PF2e Craft cards, the original coin buttons remain available. Choose Apply credit next to the desired payment, adjust the gp amount, then review and confirm. For example, applying 6 gp to a 10 gp cost takes 4 gp from coins. Items requiring spell selection still use native payment.
+- Advanced project payment cards go to GMs. Credit is optional after discounts. The project dialog also accepts a credit amount in copper. Receipts go to active owners and GMs.
+- Only one operator should settle a payment at a time. Clients do not share a transaction lock. Test on a copied world before deployment.
+
+Run `node tests/credit.mjs` and `node tests/salvage-database.mjs` for simulated payments and salvage.

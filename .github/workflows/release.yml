@@ -36,4 +36,4 @@ jobs:
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $tag already exists; leaving it unchanged"; exit 0
           fi
-          gh release create "$tag" dist/module.json dist/pf2e-gestalt.zip --target "$GITHUB_SHA" --title "PF2E Homebrew Rules $version" --notes-file RELEASE-NOTES.md
+          gh release create "$tag" dist/module.json dist/pf2e-gestalt.zip "dist/PF2E-Homebrew-Rules-$tag.pdf" --target "$GITHUB_SHA" --title "PF2E Homebrew Rules $version" --notes-file RELEASE-NOTES.md

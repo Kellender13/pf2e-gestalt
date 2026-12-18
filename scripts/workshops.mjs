@@ -99,23 +99,55 @@ async function save(room,previous){
   if(sceneFor(room))await workshopScene(room);
 }
 function options(rows){return rows.map(([value,label])=>'<option value="'+esc(value)+'">'+esc(label)+'</option>').join('');}
+// Foundry can disable form controls during submission. FormData omits disabled inputs.
+export function workshopFields(button,app){
+  const fields={};
+  const root=app?.element??button.form;
+  for(const input of root.querySelectorAll('input[name], select[name]')){
+    if(input.type==='radio'&&!input.checked)continue;
+    fields[input.name]=input.type==='checkbox'?input.checked:input.value;
+  }
+  return fields;
+}
 function form(action,label){
-  return {action,label,callback:(_,b)=>({action,...Object.fromEntries(new FormData(b.form))})};
+  return {action,label,callback:(_,button,app)=>({...workshopFields(button,app),action})};
 }
 const close={action:'close',label:'Close',callback:()=>null};
 const tiers=()=>options(TIERS.slice(1).map((name,i)=>[i+1,name+' · '+SLOTS[i+1]+' lots']));
 async function newRoom(){
-  const a=await dialog().wait({window:{title:'New workshop'},rejectClose:false,
-    content:'<label>Name <input name="name" maxlength="70" required></label><label>Tier <select name="tier">'+tiers()+'</select></label><label><input name="scene" type="checkbox"> Create a workshop scene</label>',
-    buttons:[close,form('create','Create workshop')]});
-  if(!a)return;
-  if(!a.name?.trim()||!SLOTS[Number(a.tier)])throw Error('Enter a name and tier.');
-  const room={key:'shop:'+foundry.utils.randomID(),label:a.name.trim(),tier:Number(a.tier),layout:Array(SLOTS[Number(a.tier)]).fill(null)};
-  await save(room,undefined);
-  if(a.scene)await workshopScene(room,true);
-  return room.key;
+  let draft={workshopName:'',workshopTier:'1',makeScene:false};
+  while(true){
+    const a=await dialog().wait({window:{title:'New workshop'},rejectClose:false,
+      content:'<div class="form-group"><label>Workshop name</label><input name="workshopName" maxlength="70" placeholder="River Forge" required></div>'+
+        '<div class="form-group"><label>Tier</label><select name="workshopTier">'+tiers()+'</select></div>'+
+        '<label><input name="makeScene" type="checkbox"> Create a workshop scene</label>',
+      render:(_,app)=>{
+        app.element.querySelector('[name=workshopName]').value=draft.workshopName;
+        app.element.querySelector('[name=workshopTier]').value=draft.workshopTier;
+        app.element.querySelector('[name=makeScene]').checked=draft.makeScene;
+      },buttons:[{...form('create','Create workshop'),default:true},close]});
+    if(!a)return;
+    if(typeof a.workshopName!=='string'||a.workshopTier==null){
+      ui.notifications.error('Foundry could not read the workshop controls. No workshop was created.');return;
+    }
+    const tier=Number(a.workshopTier);
+    if(!a.workshopName.trim()||!Number.isInteger(tier)||!SLOTS[tier]){
+      draft={...a,workshopTier:SLOTS[tier]?a.workshopTier:'1'};
+      ui.notifications.warn('Give the workshop a name and choose its tier.');continue;
+    }
+    const room={key:'shop:'+foundry.utils.randomID(),label:a.workshopName.trim(),tier,layout:Array(SLOTS[tier]).fill(null)};
+    await save(room,undefined);
+    if(a.makeScene)try{await workshopScene(room,true);}catch(e){ui.notifications.error('Workshop saved. Retry Create Scene from its board. '+e.message);}
+    return room.key;
+  }
 }
 export async function openWorkshops(){
+  if(!game.user.isGM){ui.notifications.warn('Only a GM can create or edit workshops. Ask your GM to open the workshop directory.');return;}
+  if(!enabled('workshopBoardsEnabled')){
+    const allow=await dialog().confirm({window:{title:'Enable Workshop Boards & Scenes?'},content:'<p>Workshop boards are disabled in this world. Enable them now? This does not enable other crafting rules or require Kingmaker.</p>',rejectClose:false});
+    if(!allow)return;
+    await game.settings.set(MODULE_ID,'workshopBoardsEnabled',true);
+  }
   gm();
   while(true){
     const list=facilities();
@@ -124,8 +156,10 @@ export async function openWorkshops(){
         (list.length?'<select name="room">'+options(list.map(r=>[r.key,r.label+' · '+TIERS[r.tier]]))+'</select>':''),
       buttons:[close,form('new','New workshop'),...(list.length?[form('open','Open board')]:[])]});
     if(!a)return;
-    const key=a.action==='new'?await newRoom():a.room;
-    if(key)await board(key);
+    try{
+      const key=a.action==='new'?await newRoom():a.room;
+      if(key)await board(key);
+    }catch(e){ui.notifications.error(e.message);return;}
   }
 }
 function boardContent(room){
@@ -185,14 +219,15 @@ async function board(key){
   }
 }
 export function registerWorkshopHooks(){
-  Hooks.on('renderActorDirectory',(_app,html)=>{
-    if(!game.user.isGM||!enabled('workshopBoardsEnabled'))return;
+  const append=(_app,html)=>{
+    if(!game.user.isGM)return;
     const root=html instanceof HTMLElement?html:html?.[0];
-    const header=root?.querySelector('.directory-header,header');
+    const header=root?.querySelector('.directory-header,.header-actions,header,footer');
     if(!header||root.querySelector('.hbr-open'))return;
     const button=document.createElement('button');
     button.type='button';button.className='hbr-open';button.textContent='Workshops';
     button.onclick=()=>openWorkshops().catch(e=>ui.notifications.error(e.message));
     header.append(button);
-  });
+  };
+  for(const hook of ['renderActorDirectory','renderActorDirectoryPF2e','renderActorDirectoryPF2E'])Hooks.on(hook,append);
 }

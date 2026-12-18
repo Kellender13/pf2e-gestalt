@@ -1,5 +1,12 @@
 # Changes
 
+## 1.3.1 — Crafting tab, workshop creation and handbook
+
+- Add optional inventory credit for Kris’s Trade Goods treasure.
+- Display stored and material credit on the Crafting tab independently of the header.
+- Read workshop fields during submission and provide a GM launcher for boards and packs.
+- Generate the journal and release PDF from shared chapters, settings and release notes.
+
 ## 1.3.0 — Workshop boards and scenes
 
 Added 16 upgrade items, automatic workstation tiles, adjacency effects, named workshop projects, salvage stations and five optional Kingmaker settlement structures.

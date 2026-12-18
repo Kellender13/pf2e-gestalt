@@ -1,10 +1,11 @@
-# PF2E Homebrew Rules 1.3.0 — Workshop boards and scenes
+# PF2E Homebrew Rules 1.3.1
 
-Enable Workshop Boards & Scenes, reload, then open Actors → Workshops. Create a standalone workshop or use a completed city workshop with the optional Kingdom Building, Camping & Weather integration.
+Optional integration with Kris's Compendium of Trade Goods (PF2e) is off by default. Activate kctg-2e, enable Crafting Credit and select Use Kris's Compendium of Trade Goods. Drag priced treasure from Trade Goods into inventory. Credit uses the listed price per unit, rounded down to copper. Armaments and coins are excluded.
 
-- Plan 2–12 lots. Install, relocate and remove 16 illustrated upgrades from four compendium folders.
-- Create a 1600 × 1200 scene with a workshop floor. Module-managed station tiles follow the board. The map and furniture are bundled AI-generated artwork.
-- Apply specialty, adjacency, research and salvage bonuses. Enable Workshop Benefits for advanced projects. The GM handles purchase costs separately.
-- Import the five City Workshops NPCs once for kingdom construction. Kingmaker Tools remains optional.
+Enable Crafting Credit to see the total, stored credit and material value at the top of the character’s Crafting tab. Players can inspect materials and GMs can award credit. Spending remains optional.
 
-See README for setup and calculations. Live Foundry and Kingmaker testing is pending. Test in a copied world first.
+The GM can open Configure Settings → PF2E Homebrew Rules → Open module tools to check pack availability and launch workshops. The directory offers to enable boards when disabled. New Workshop now reads disabled controls during submission, retains incomplete entries for correction and separates scene errors from workshop creation.
+
+The Rules & Instructions compendium contains the versioned handbook. A GM opening the world refreshes the world journal by default. Edited chapters are kept as local copies. The release includes a printable PDF with the same rules, examples and settings.
+
+Browser form checks and automated tests use simulated Foundry environments. Test on a copied world before upgrading a campaign.

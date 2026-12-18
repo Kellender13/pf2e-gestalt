@@ -1,10 +1,18 @@
 # PF2E Homebrew Rules
 
+Optional integration with Kris's Compendium of Trade Goods (PF2e) is off by default. Activate kctg-2e, enable Crafting Credit and select Use Kris's Compendium of Trade Goods. Drag priced treasure from Trade Goods into inventory. Credit uses the listed price per unit, rounded down to copper. Armaments and coins are excluded.
+
+## Getting started in 1.3.1
+
+In Configure Settings → PF2E Homebrew Rules, turn on **Enable Crafting Credit**. Open a character you own and select **Crafting**. The top panel shows available credit, stored value and inventory materials, including a zero balance. Choose **View materials** for details or **Manage credit** as GM. Spending stays optional on Craft cards.
+
+GMs can use **Open module tools** in the same settings to access workshops and compendiums. The Rules & Instructions compendium supplies the versioned handbook. By default the active GM refreshes a journal copy on world load. Keep campaign notes in separate pages. Edited chapters are preserved as local copies. Each release includes the matching PDF.
+
 Formerly PF2e Gestalt. The internal module ID (`pf2e-gestalt`), installation manifest, settings and flags are unchanged for compatibility.
 
 Dual Class, Ancestry Paragon, Skill Paragon, and item-based relic management for Pathfinder Second Edition in Foundry VTT.
 
-Version **1.1.2**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
+Version **1.3.1**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
 
 ## Requirements
 

@@ -1,3 +1,4 @@
+import { paymentLocks as locks, receipt } from './credit.mjs';
 import { MODULE_ID } from './constants.mjs';
 import { settingActive as enabled } from './settings.mjs';
 import { variantControls } from './sheet-controls.mjs';
@@ -6,7 +7,7 @@ import { variantControls } from './sheet-controls.mjs';
 const DC = [14,15,16,18,19,20,22,23,24,26,27,28,30,31,32,34,35,36,38,39,40,42,44,46,48,50];
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=value=>JSON.parse(JSON.stringify(value));
-const locks=new Set();
+
 const physicalTypes=['ammo','ammunition','armor','weapon','equipment','consumable','shield','treasure','backpack'];
 const rankOf=a=>Number(a.skills?.crafting?.rank??a.system?.skills?.crafting?.rank??0);
 const input=(name,label,type='text',value='')=>'<label>'+esc(label)+' <input name="'+name+'" type="'+type+'" value="'+esc(value)+'"></label>';
@@ -115,7 +116,7 @@ async function database(actor){
   const catalog=await standardCatalog(list);
   const all=new Map([...catalog,...list].map(r=>[r.key,r]));
   const history=(getState(actor).salvageHistory??[]).slice().reverse().map(h=>
-    '<li>'+esc(h.date)+' · '+h.q+' × '+esc(h.name)+' → '+esc(describe(h))+' · '+outcomes[h.outcome]+' · '+h.value+' cp</li>').join('');
+    '<li>'+esc(h.date)+' · '+h.q+' × '+esc(h.name)+' → '+(h.asCredit?'Crafting Credit':esc(describe(h)))+' · '+outcomes[h.outcome]+' · '+h.value+' cp</li>').join('');
   const a=await ask('Salvage database',
     '<p>'+catalog.length+' standard recipes · '+list.length+' world overrides. Search by name or material. Secondary materials receive 25%, rounded down.</p>'+
     (!catalog.length?'<p>Equipment index unavailable. Inventory templates still work.</p>':'')+
@@ -175,7 +176,7 @@ export function salvagePreview(actor,itemId,quantity) {
     validateRates(rates);
     const basis=Math.min(cp,paid??cp);
     if(!Number.isSafeInteger(basis)||basis>Number.MAX_SAFE_INTEGER/100)throw Error('Invalid salvage price.');
-    return {itemId,name:item.name,stock,q,dc:DC[level],material,secondary,rates,values:rates.map(n=>Math.floor(basis*n/100))};
+    return {asCredit:enabled("craftSalvage"),itemId,name:item.name,stock,q,dc:DC[level],material,secondary,rates,values:rates.map(n=>Math.floor(basis*n/100))};
 }
 
 export async function salvage(actor,itemId,quantity,preview) {
@@ -193,26 +194,36 @@ export async function salvage(actor,itemId,quantity,preview) {
     verify();
     const value=quote.values[outcome], left=quote.stock-quote.q;
     if(!Number.isSafeInteger(s.credit+value))throw Error('Invalid credit balance.');
+    const ledger=quote.asCredit?clone(actor.getFlag(MODULE_ID,'craftProjects')??{credit:0,projects:[],designs:[]}):null;
+    if(ledger){
+      ledger.credit+=value;
+      if(!Number.isSafeInteger(ledger.credit))throw Error('Invalid credit balance.');
+    }
     const source=item.toObject();
     if(left)await item.update({'system.quantity':left});
     else await item.delete();
     if(left?actor.items.get(itemId)?.quantity!==left:actor.items.has(itemId))
       throw Error('Inventory change failed. Check the stack before retrying.');
-    s.credit+=value;
-    for(const part of split(quote,value)){
+    if(!ledger)s.credit+=value;
+    for(const part of ledger?[]:split(quote,value)){
       const existing=s.materials.find(m=>m.name===part.name);
       if(existing)existing.cp+=part.cp;
       else s.materials.push(part);
     }
     s.salvageHistory=[...(s.salvageHistory??[]),{...quote,outcome,value,date:new Date().toISOString()}].slice(-100);
-    try { await save(actor,s); }
+    try {
+      if(ledger){
+        if(!await actor.update({['flags.'+MODULE_ID+'.craftProjects']:ledger,['flags.'+MODULE_ID+'.salvageLedger']:s}))throw Error('Credit update cancelled.');
+      }else await save(actor,s);
+    }
     catch(error){
-      if(getState(actor).credit!==s.credit){
+      if(JSON.stringify(getState(actor))!==JSON.stringify(s)){
         if(left)await item.update({'system.quantity':quote.stock});
         else await actor.createEmbeddedDocuments('Item',[source],{keepId:true});
       }
       throw error;
     }
+    if(ledger)await receipt(actor,'Salvage · '+quote.name,'Crafting Credit +'+value+' cp · Balance '+ledger.credit+' cp');
     return value;
   });
 }
@@ -233,7 +244,7 @@ export async function openSalvage(actor){
     const state=getState(actor);
     const stock=state.materials.map(m=>[m.name,m.name+' · '+m.cp+' cp']);
     const a=await ask('Salvage · '+actor.name,
-      '<p>Recovered value: '+state.credit+' cp. Record material use here manually.</p>'+
+      (enabled('craftSalvage')?'<p>New salvage goes to Crafting Credit. Existing materials stay separate.</p>':'')+'<p>Stored materials: '+state.credit+' cp.</p>'+
       (stock.length?select('material','Stored materials',stock)+input('amount','Use value (cp)','number','0'):''),
       [['close','Close'],['database','Database & history'],['salvage','Salvage item'],...(stock.length?[['use','Use materials']]:[])]);
     if(!a||a.action==='close')return;
@@ -253,13 +264,13 @@ export async function openSalvage(actor){
         if(b?.action!=='preview')continue;
         const p=salvagePreview(actor,b.item,Number(b.qty));
         const rows=outcomes.map((label,i)=>
-          '<tr><td>'+label+'</td><td>'+p.values[i]+' cp<br>'+esc(split(p,p.values[i]).map(m=>m.name+' '+m.cp+' cp').join(', '))+'</td></tr>').join('');
-        const c=await ask('Confirm salvage','<p>Crafting DC '+p.dc+' • '+esc(describe(p))+' • Salvage value only</p><table>'+rows+'</table>'+
+          '<tr><td>'+label+'</td><td>'+p.values[i]+' cp<br>'+(p.asCredit?'Credit':esc(split(p,p.values[i]).map(m=>m.name+' '+m.cp+' cp').join(', ')))+'</td></tr>').join('');
+        const c=await ask('Confirm salvage','<p>Crafting DC '+p.dc+' • '+(p.asCredit?'Crafting Credit only':esc(describe(p))+' • Salvage value only')+'</p><table>'+rows+'</table>'+
           '<p>Every result destroys '+p.q+' × '+esc(p.name)+'. Remaining quantity: '+(p.stock-p.q)+'.</p>'+
           checkbox('confirm','I understand this is permanent'),[['cancel','Cancel'],['salvage','Roll and salvage']]);
         if(c?.action==='salvage'&&c.confirm){
           const earned=await salvage(actor,p.itemId,p.q,p);
-          if(earned!==undefined)ui.notifications.info('Recovered '+earned+' cp in salvage value.');
+          if(earned!==undefined)ui.notifications.info('Recovered '+earned+(p.asCredit?' cp in Crafting Credit.':' cp in salvage value.'));
         }
 
     }

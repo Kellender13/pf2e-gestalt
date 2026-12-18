@@ -1,9 +1,7 @@
-# PF2E Homebrew Rules 1.3.2
+# PF2E Homebrew Rules 1.3.3
 
-Enable Equipment Modifications or Inventor Modifications in Companions & Equipment. Both start off. Drop a compatible inventory part onto an owned weapon, armor or shield in inventory or use Details → Modifications on its sheet. Confirm to attach one unit. Remove returns it to inventory.
+Enable Workshop Boards & Scenes and leave Active Workshop on Crafting Tab enabled. Each character owner can select a standalone board or None on the Crafting tab. No project ledger or GM approval is needed for standard rolls.
 
-Linked weapon and armor innovations show their Inventor features. Install an eligible Class Features compendium entry into an open slot. Class grants stay protected. PF2e handles native effects. Resolve time, tools, activations and retraining at the table.
+The dropdown shows the general circumstance bonus. Crafting a known formula adds matching station bonuses up to +3 total. Look for the workshop name in the PF2e roll breakdown. Repair, Salvage and project checks retain their own rules.
 
-Workshop floors and stations now use centered Foundry 14 tile anchors. Open an existing workshop board and choose Sync scene to realign its managed tiles.
-
-Verified with simulated documents and browser interactions. Test on a copied world before campaign use.
+Tested with simulated PF2e rolls and character sheets. Verify on a copied world before campaign use.

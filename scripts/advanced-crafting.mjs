@@ -110,7 +110,7 @@ async function roll(actor,dc,label,workshop=0,extra=0) {
   const bonus=enabled('craftWorkshopCheck')?Math.min(3,WORKSHOPS[workshop][0]+extra):0;
   // PF2e applies degree adjustments, natural 1/20 and the actor's native modifiers.
   const modifiers=bonus?[new game.pf2e.Modifier({label:'Crafting workshop',modifier:bonus,type:'circumstance'})]:[];
-  const result=await check.roll({dc:{value:dc},label,extraRollOptions:['action:craft'],modifiers});
+  const result=await check.roll({dc:{value:dc},label,extraRollOptions:['action:craft','hbr:project'],modifiers});
   if(!result)return null;
   if(![0,1,2,3].includes(result.degreeOfSuccess))throw Error('Crafting check did not return a degree of success.');
   return result.degreeOfSuccess;

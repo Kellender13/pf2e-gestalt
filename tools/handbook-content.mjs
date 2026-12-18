@@ -29,7 +29,7 @@ export function chapters(manifest,notes,buildings,materials){
     'Use the smallest set of switches your group needs. The last pages list the exact setting names, defaults and parent requirements for this release.',
     table(['Goal','Enable these settings'],[
       ['Create a workshop map','Workshop Boards & Scenes. No kingdom module is required.'],
-      ['Use a named facility','Workshop Boards & Scenes, Enable Crafting Project Ledger and Workshop Benefits.'],
+      ['Use a named facility','Workshop Boards & Scenes and Active Workshop on Crafting Tab.'],
       ['Link a city building','Also enable Kingmaker City Workshops and activate Kingdom Building, Camping & Weather.'],
       ['Dismantle equipment','Enable Salvage. Add Crafting Credit to bank the value.'],
       ['Pay with materials','Enable Crafting Credit. Use the normal Craft action or the project ledger.'],
@@ -117,13 +117,20 @@ export function chapters(manifest,notes,buildings,materials){
     table(['Property','Rank','Effect'],QUALITY.map(([name,rank,effect])=>[name,ranks[rank-1],effect]),[.29,.18,.53]),
     tip('Trained and Expert select one eligible property. Master may take two Trained properties or one higher choice. Legendary can take two eligible properties, at most one Legendary.'));
   chapter('boards','Workshops','Create a workshop','forge',
-    'A GM can use an independent board without Kingmaker. To use it for crafting, also enable the project ledger and Workshop Benefits.',
+    'Enable Workshop Boards & Scenes. The project ledger and Workshop Benefits are only needed for advanced projects.',
     h('Create and equip'),
     '1. Select Actors → Workshops, or open module tools in Configure Settings. Choose New workshop, enter a name, select a tier and optionally create a scene.',
     '2. Select a lot and choose a station, or drop a compatible Workshop Upgrades item on the lot. Click Install / move. Each station occupies one lot. A workshop can hold only one of each station.',
     '3. To move an installed station, choose it again and select an empty lot. To clear an occupied lot, select it and click Remove. The GM handles costs and refunds separately.',
     table(['Tier','Lots','Check bonus','Time saved'],TIERS.slice(1).map((n,i)=>[n,SLOTS[i+1],'+'+WORKSHOPS[i+1][0],(1-WORKSHOPS[i+1][1])*100+'%']),[.35,.15,.25,.25]),
     tip('Choose the named facility when approving a project. A manual tier provides only the base benefit. The approval preview shows the stations that match the project.'));
+  chapter('active-workshop','Workshops','Choose an active workshop','anvil',
+    'Enable Workshop Boards & Scenes and Active Workshop on Crafting Tab. Open a character you own and select a board under Crafting → Active Workshop. Choose None to clear the saved selection.',
+    h('What the bonus covers'),
+    'The dropdown shows the general circumstance bonus. A plain Crafting skill roll uses that amount. Craft a known formula on the sheet to include matching stations automatically. PF2e handles stacking and shows the modifier under the workshop name in the roll breakdown.',
+    table(['Specialized workshop','Bonus','Reason'],[['Plain Crafting check','+1','Tier only'],['Sword with Tempered Anvil','+2','Tier and anvil'],['Sword with anvil and Weaponsmith’s Bench','+3','Both stations match'],['Book with those stations','+1','Neither station matches']],[.47,.14,.39]),
+    'Players can choose standalone workshops. Kingmaker settlement detection remains GM-only. A missing workshop gives no bonus. Reopen the sheet to refresh the list after board changes.',
+    tip('The combined bonus caps at +3. Project checks use their approved workshop. Repair and Salvage have separate rules. This selector does not reduce standard crafting time or spend Crafting Credit.'));
   chapter('scenes','Workshops','Place stations and sync a scene','core',
     'Use Create scene on the board at any time. For an older map with the floor shifted into a corner, choose Sync scene to recenter the floor and stations. A 1600 × 1200 workshop map opens through View scene. This lets the GM inspect it before choosing to activate it for players.',
     h('Try this six-lot Advanced layout'),

@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 const code=readFileSync('scripts/salvage.mjs','utf8').replace(/^import .*$/gm,'');
 let entries=[],state,result=2,fail=false;
 globalThis.game={user:{isGM:true},settings:{get:()=>({entries})}};
-const {salvagePreview:preview,salvage,standardCatalog}=await import('data:text/javascript;base64,'+Buffer.from("const MODULE_ID='test',enabled=k=>k==='salvageEnabled';\n"+code).toString('base64'));
+const {salvagePreview:preview,salvage,standardCatalog}=await import('data:text/javascript;base64,'+Buffer.from("const locks=new Set(), MODULE_ID='test',enabled=k=>k==='salvageEnabled';\n"+code).toString('base64'));
 const item={name:'Bolt',type:'weapon',level:1,quantity:4,price:{gp:1},getFlag:(_,k)=>k==='crafted'?{paid:200,quantity:4}:null,
  toObject:()=>({}),update:d=>item.quantity=d['system.quantity'],delete:()=>items.delete('id')};
 const items=new Map([['id',item]]);

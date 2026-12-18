@@ -7,7 +7,7 @@ const DC = [14,15,16,18,19,20,22,23,24,26,27,28,30,31,32,34,35,36,38,39,40,42,44
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clone=value=>JSON.parse(JSON.stringify(value));
 const locks=new Set();
-const physicalTypes=['armor','weapon','equipment','consumable','shield','treasure','backpack'];
+const physicalTypes=['ammo','ammunition','armor','weapon','equipment','consumable','shield','treasure','backpack'];
 const rankOf=a=>Number(a.skills?.crafting?.rank??a.system?.skills?.crafting?.rank??0);
 const input=(name,label,type='text',value='')=>'<label>'+esc(label)+' <input name="'+name+'" type="'+type+'" value="'+esc(value)+'"></label>';
 const checkbox=(name,label)=>'<label><input type="checkbox" name="'+name+'"> '+esc(label)+'</label>';
@@ -47,10 +47,63 @@ async function roll(actor,dc,label) {
 }
 const outcomes=['Critical failure','Failure','Success','Critical success'];
 const recipes=()=>game.settings.get(MODULE_ID,'salvageRecipes').entries;
-function recipeFor(item){
-  const key=item.sourceId||item._stats?.compendiumSource||item.type+':'+(item.slug||item.name.toLowerCase());
-  return recipes().find(r=>r.key===key)??{key,name:item.name,material:'Mixed parts',rates:[10,25,50,60]};
+const packId='pf2e.equipment-srd';
+const eligible=i=>physicalTypes.includes(i.type)&&!i.isCurrency&&!i.system?.temporary&&i.system?.stackGroup!=='coins';
+const keyFor=i=>i._stats?.compendiumSource||i.sourceId||i.type+':'+(i.slug||i.system?.slug||i.name.toLowerCase());
+
+// Homebrew proportions split a single payout. Each pair is primary, secondary.
+function components(item){
+  const s=item.system??{}, type=item.type;
+  const tags=new Set(s.traits?.value??[]);
+  const name=[s.slug,item.slug,s.baseItem,s.group,s.category,item.name].join(' ').toLowerCase().replaceAll('-',' ');
+  const has=(...keys)=>keys.some(k=>tags.has(k));
+  const precious=s.material?.type;
+  const magic=has('magical','arcane','primal','divine','occult')||s.runes?.potency>0;
+  const wood=has('wood')||/\b(wooden|wood|club|staff|staves|bow|longbow|shortbow|wand|bo staff)\b/.test(name);
+  const fabric=/\b(cloth|robe|robes|cloak|cape|padded|silk|clothing|hat|blanket|rope|net)\b/.test(name);
+  const hide=/\b(leather|hide|boots|gloves|belt|saddle|pouch)\b/.test(name);
+  if(precious)return [String(precious).replaceAll('-',' '),magic?'Arcane residue':'Metal fittings'];
+  if(has('clockwork','mechanical')||/clockwork|automaton|mechanism|construct/.test(name))return ['Mechanical parts','Metal fittings'];
+  if(has('alchemical')||/\b(elixir|bomb|mutagen|poison|acid)\b/.test(name))return ['Alchemical reagents','Glass'];
+  if(s.category==='scroll'||/\b(scroll|book|paper|map|formula|parchment)\b/.test(name))return ['Parchment',magic||s.category==='scroll'?'Arcane residue':'Ink'];
+  if(s.category==='potion'||/\b(potion|oil)\b/.test(name))return [magic?'Arcane residue':'Reagents','Glass'];
+  if(type==='ammo'||type==='ammunition'||s.category==='ammo'||/\b(arrows?|bolts?|rounds?|bullets?)\b/.test(name))
+    return /round|bullet|cartridge/.test(name)?['Metal fittings','Black powder']:['Wood','Metal fittings'];
+  if(/\b(rune|talisman|fulu|spellheart)\b/.test(name))return ['Arcane residue','Etching supplies'];
+  if(/\b(gem|diamond|ruby|crystal|emerald|sapphire)\b/.test(name))return ['Gem fragments','Mineral dust'];
+  if(/\b(ring|necklace|amulet|jewelry|bracelet|crown)\b/.test(name))return ['Jewelry metal',magic?'Arcane residue':'Gem fragments'];
+  if(/\b(torch|ladder|pole|barrel|chest|canoe|javelin|spear|quarterstaff|shortbow|longbow)\b/.test(name))return ['Wood',magic?'Arcane residue':'Metal fittings'];
+  if(/\b(lantern|spyglass|telescope|magnifying glass|mirror|vial|bottle)\b/.test(name))return ['Glass','Metal fittings'];
+  if(/\b(chain|crowbar|hammer|anvil|piton|manacles|lock|grappling hook|shovel|caltrops|iron pot)\b/.test(name)&&type==='equipment')return ['Steel','Metal fittings'];
+  if(/\b(tent|bedroll|sack|blanket|canvas|sail|fishing net)\b/.test(name))return ['Textiles','Cordage'];
+  if(/\b(firearm|pistol|musket|rifle|crossbow)\b/.test(name))return ['Steel','Mechanical parts'];
+  if(/\b(rations|food|meal|fruit)\b/.test(name))return ['Organic matter','Compost'];
+  if(has('stone','earth')||/\bstone\b/.test(name))return ['Stone','Mineral dust'];
+  const base=wood?'Wood':fabric?'Textiles':hide?'Leather':({
+    weapon:'Steel',armor:'Steel',shield:'Steel',backpack:'Leather',treasure:'Decorative materials',
+    equipment:magic?'Arcane residue':'Tool components',consumable:magic?'Arcane residue':'Reagents'
+  })[type]??'Reusable parts';
+  return [base,magic&&base!=='Arcane residue'?'Arcane residue':base==='Steel'?'Leather':base==='Leather'?'Textiles':'Metal fittings'];
 }
+function recipeFor(item,key=keyFor(item),overrides=null){
+  const custom=overrides?overrides.get(key):recipes().find(r=>r.key===key||r.key===item.sourceId);
+  if(custom)return custom;
+  const [material,secondary]=components(item);
+  return {key,name:item.name,material,secondary,rates:[10,25,50,60]};
+}
+export async function standardCatalog(list=recipes()){
+  const pack=game.packs?.get(packId);
+  if(!pack)return [];
+  const index=await pack.getIndex({fields:['system.slug','system.category','system.group','system.baseItem','system.traits.value','system.material.type','system.runes.potency','system.stackGroup','system.temporary']});
+  const overrides=new Map(list.map(r=>[r.key,r]));
+  return Array.from(index.values()).filter(eligible).map(i=>
+    recipeFor(i,'Compendium.'+packId+'.Item.'+i._id,overrides)).sort((a,b)=>a.name.localeCompare(b.name));
+}
+function split(recipe,value){
+  const extra=recipe.secondary?Math.floor(value/4):0;
+  return [{name:recipe.material,cp:value-extra},{name:recipe.secondary,cp:extra}].filter(m=>m.cp);
+}
+const describe=r=>r.material+(r.secondary?' 75% + '+r.secondary+' 25%':'');
 function validateRates(rates){
   if(rates.length!==4||rates.some((n,i)=>!Number.isInteger(n)||n<0||n>100||(i&&n<rates[i-1])))
     throw Error('Enter four whole percentages from 0 to 100 in ascending order.');
@@ -58,22 +111,36 @@ function validateRates(rates){
 async function database(actor){
   requireGM(actor);
   const list=clone(recipes());
-  const items=actor.items.filter(i=>physicalTypes.includes(i.type)&&!i.isCurrency);
+  const items=actor.items.filter(eligible);
+  const catalog=await standardCatalog(list);
+  const all=new Map([...catalog,...list].map(r=>[r.key,r]));
   const history=(getState(actor).salvageHistory??[]).slice().reverse().map(h=>
-    '<li>'+esc(h.date)+' · '+h.q+' × '+esc(h.name)+' → '+esc(h.material)+' · '+outcomes[h.outcome]+' · '+h.value+' cp</li>').join('');
+    '<li>'+esc(h.date)+' · '+h.q+' × '+esc(h.name)+' → '+esc(describe(h))+' · '+outcomes[h.outcome]+' · '+h.value+' cp</li>').join('');
   const a=await ask('Salvage database',
-    '<p>World recipes override mixed parts (10 / 25 / 50 / 60%). Each material has its own salvage balance.</p>'+
-    select('key','Recipe',[['','Choose a recipe'],...list.map(r=>[r.key,r.name+' — '+r.material+' ('+r.rates.join('/')+'%)'])])+
+    '<p>'+catalog.length+' standard recipes · '+list.length+' world overrides. Search by name or material. Secondary materials receive 25%, rounded down.</p>'+
+    (!catalog.length?'<p>Equipment index unavailable. Inventory templates still work.</p>':'')+
+    input('search','Search standard recipes')+
+    select('key','World overrides',[['','Choose an override'],...list.map(r=>[r.key,r.name+' — '+describe(r)])])+
     select('source','Inventory template',items.map(i=>[i.id,i.name]))+
     '<details><summary>Last 100 salvages · '+esc(actor.name)+'</summary><ol>'+history+'</ol></details>',
-    [['close','Close'],['edit','Edit recipe'],['add','Use template']]);
+    [['close','Close'],['browse','Browse standard'],['edit','Edit override'],['add','Use template']]);
+  if(a?.action==='browse'){
+    const query=(a.search??'').trim().toLowerCase();
+    const matches=catalog.filter(r=>(r.name+' '+describe(r)).toLowerCase().includes(query));
+    if(!matches.length)return ui.notifications.warn('No matching standard recipes.');
+    const choice=await ask('Standard recipes · '+matches.length,
+      select('key','Item',matches.map(r=>[r.key,r.name+' — '+describe(r)])),
+      [['cancel','Cancel'],['edit','View or edit']]);
+    if(choice?.action!=='edit')return;
+    a.action='edit';a.key=choice.key;
+  }
   if(!['edit','add'].includes(a?.action))return;
   const item=actor.items.get(a.source);
-  const r=a.action==='edit'?list.find(e=>e.key===a.key):item&&recipeFor(item);
+  const r=a.action==='edit'?all.get(a.key):item&&recipeFor(item);
   if(!r)throw Error('Select a recipe or inventory template first.');
   const exists=list.some(e=>e.key===r.key);
-  const b=await ask('World recipe · '+r.name,
-    '<p>Matches '+esc(r.key)+'</p>'+input('material','Recovered material','text',r.material)+
+  const b=await ask('World recipe · '+esc(r.name),
+    '<p>Matches '+esc(r.key)+'</p>'+input('material','Primary material','text',r.material)+input('secondary','Secondary (25%, optional)','text',r.secondary??'')+
     outcomes.map((label,i)=>input('rate'+i,label+' %','number',r.rates[i])).join(''),
     [['cancel','Cancel'],['save','Save'],...(exists?[['remove','Restore defaults']]:[])]);
   if(!['save','remove'].includes(b?.action))return;
@@ -83,7 +150,9 @@ async function database(actor){
     validateRates(rates);
     const material=b.material.trim();
     if(!material||material.length>80)throw Error('Use a material name of 1–80 characters.');
-    entries.push({...r,material,rates});
+    const secondary=b.secondary.trim();
+    if(secondary.length>80||secondary===material)throw Error('Use a different secondary material of up to 80 characters or leave blank.');
+    entries.push({...r,material,secondary,rates});
   }
   if(JSON.stringify(list)!==JSON.stringify(recipes()))throw Error('Recipes changed. Reopen the database.');
   await game.settings.set(MODULE_ID,'salvageRecipes',{entries});
@@ -102,11 +171,11 @@ export function salvagePreview(actor,itemId,quantity) {
     const cp=priceCP(item,q), crafted=item.getFlag(MODULE_ID,'crafted');
     const paid=crafted?Math.floor(crafted.paid*q/crafted.quantity):null;
     if(paid!==null&&(!Number.isSafeInteger(paid)||paid<0))throw Error('Invalid recorded crafting cost.');
-    const {material,rates}=recipeFor(item);
+    const {material,secondary,rates}=recipeFor(item);
     validateRates(rates);
     const basis=Math.min(cp,paid??cp);
     if(!Number.isSafeInteger(basis)||basis>Number.MAX_SAFE_INTEGER/100)throw Error('Invalid salvage price.');
-    return {itemId,name:item.name,stock,q,dc:DC[level],material,rates,values:rates.map(n=>Math.floor(basis*n/100))};
+    return {itemId,name:item.name,stock,q,dc:DC[level],material,secondary,rates,values:rates.map(n=>Math.floor(basis*n/100))};
 }
 
 export async function salvage(actor,itemId,quantity,preview) {
@@ -130,9 +199,11 @@ export async function salvage(actor,itemId,quantity,preview) {
     if(left?actor.items.get(itemId)?.quantity!==left:actor.items.has(itemId))
       throw Error('Inventory change failed. Check the stack before retrying.');
     s.credit+=value;
-    const material=s.materials.find(m=>m.name===quote.material);
-    if(material)material.cp+=value;
-    else if(value)s.materials.push({name:quote.material,cp:value});
+    for(const part of split(quote,value)){
+      const existing=s.materials.find(m=>m.name===part.name);
+      if(existing)existing.cp+=part.cp;
+      else s.materials.push(part);
+    }
     s.salvageHistory=[...(s.salvageHistory??[]),{...quote,outcome,value,date:new Date().toISOString()}].slice(-100);
     try { await save(actor,s); }
     catch(error){
@@ -176,14 +247,14 @@ export async function openSalvage(actor){
       });
     } else if(a.action==='database')await database(actor);
       else if(a.action==='salvage'){
-        const choices=actor.items.filter(i=>physicalTypes.includes(i.type)).map(i=>[i.id,i.name+' × '+(i.quantity??1)]);
+        const choices=actor.items.filter(eligible).map(i=>[i.id,i.name+' × '+(i.quantity??1)]);
         if(!choices.length)throw Error('No physical items in inventory.');
         const b=await ask('Salvage equipment',select('item','Inventory item',choices)+input('qty','Quantity','number','1'),[['preview','Preview'],['cancel','Cancel']]);
         if(b?.action!=='preview')continue;
         const p=salvagePreview(actor,b.item,Number(b.qty));
         const rows=outcomes.map((label,i)=>
-          '<tr><td>'+label+'</td><td>'+p.values[i]+' cp</td></tr>').join('');
-        const c=await ask('Confirm salvage','<p>Crafting DC '+p.dc+' • '+esc(p.material)+' • Salvage value only</p><table>'+rows+'</table>'+
+          '<tr><td>'+label+'</td><td>'+p.values[i]+' cp<br>'+esc(split(p,p.values[i]).map(m=>m.name+' '+m.cp+' cp').join(', '))+'</td></tr>').join('');
+        const c=await ask('Confirm salvage','<p>Crafting DC '+p.dc+' • '+esc(describe(p))+' • Salvage value only</p><table>'+rows+'</table>'+
           '<p>Every result destroys '+p.q+' × '+esc(p.name)+'. Remaining quantity: '+(p.stock-p.q)+'.</p>'+
           checkbox('confirm','I understand this is permanent'),[['cancel','Cancel'],['salvage','Roll and salvage']]);
         if(c?.action==='salvage'&&c.confirm){

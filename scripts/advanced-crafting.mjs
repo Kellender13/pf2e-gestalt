@@ -227,104 +227,6 @@ export async function completeProject(actor,id,{properties=[],useCredit=true}={}
     return created[0];
   });
 }
-const outcomes=['Critical failure','Failure','Success','Critical success'];
-const recipes=()=>game.settings.get(MODULE_ID,'salvageRecipes').entries;
-function recipeFor(item){
-  const key=item.sourceId||item._stats?.compendiumSource||item.type+':'+(item.slug||item.name.toLowerCase());
-  return recipes().find(r=>r.key===key)??{key,name:item.name,material:'Mixed parts',rates:[10,25,50,60]};
-}
-function validateRates(rates){
-  if(rates.length!==4||rates.some((n,i)=>!Number.isInteger(n)||n<0||n>100||(i&&n<rates[i-1])))
-    throw Error('Enter four whole percentages from 0 to 100 in ascending order.');
-}
-async function database(actor){
-  requireGM(actor);
-  const list=clone(recipes());
-  const items=actor.items.filter(i=>physicalTypes.includes(i.type)&&!i.isCurrency);
-  const history=(getState(actor).salvageHistory??[]).slice().reverse().map(h=>
-    '<li>'+esc(h.date)+' · '+h.q+' × '+esc(h.name)+' → '+esc(h.material)+' · '+outcomes[h.outcome]+' · '+h.value+' cp</li>').join('');
-  const a=await ask('Salvage database',
-    '<p>World recipes override mixed parts (10 / 25 / 50 / 60%). Materials share one crafting balance.</p>'+
-    select('key','Recipe',[['','Choose a recipe'],...list.map(r=>[r.key,r.name+' — '+r.material+' ('+r.rates.join('/')+'%)'])])+
-    select('source','Inventory template',items.map(i=>[i.id,i.name]))+
-    '<details><summary>Last 100 salvages · '+esc(actor.name)+'</summary><ol>'+history+'</ol></details>',
-    [['close','Close'],['edit','Edit recipe'],['add','Use template']]);
-  if(!['edit','add'].includes(a?.action))return;
-  const item=actor.items.get(a.source);
-  const r=a.action==='edit'?list.find(e=>e.key===a.key):item&&recipeFor(item);
-  if(!r)throw Error('Select a recipe or inventory template first.');
-  const exists=list.some(e=>e.key===r.key);
-  const b=await ask('World recipe · '+r.name,
-    '<p>Matches '+esc(r.key)+'</p>'+input('material','Recovered material','text',r.material)+
-    outcomes.map((label,i)=>input('rate'+i,label+' %','number',r.rates[i])).join(''),
-    [['cancel','Cancel'],['save','Save'],...(exists?[['remove','Restore defaults']]:[])]);
-  if(!['save','remove'].includes(b?.action))return;
-  const entries=list.filter(e=>e.key!==r.key);
-  if(b.action==='save'){
-    const rates=outcomes.map((_,i)=>Number(b['rate'+i]?.trim()||NaN));
-    validateRates(rates);
-    const material=b.material.trim();
-    if(!material||material.length>80)throw Error('Use a material name of 1–80 characters.');
-    entries.push({...r,material,rates});
-  }
-  if(JSON.stringify(list)!==JSON.stringify(recipes()))throw Error('Recipes changed. Reopen the database.');
-  await game.settings.set(MODULE_ID,'salvageRecipes',{entries});
-}
-
-export function salvagePreview(actor,itemId,quantity) {
-    requireGM(actor);
-    if(!enabled('craftSalvageItems'))throw Error('Equipment salvaging is disabled.');
-    const item=actor.items.get(itemId);if(!item)throw Error('Item not found.');
-    const {level}=checkItem(actor,item);
-    if(item.getFlag(MODULE_ID,'prototypeHost')||actor.items.some(i=>i.getFlag(MODULE_ID,'prototypeHost')===itemId))throw Error('Uninstall prototypes before salvaging.');
-    if(item.isEquipped||item.contents?.size||item.contents?.length)throw Error('Unequip the item and empty any container first.');
-    if(item.subitems?.size||item.subitems?.length)throw Error('Remove attached subitems before salvaging.');
-    const stock=Number(item.quantity??1), q=quantity??stock;
-    if(!Number.isSafeInteger(stock)||!Number.isSafeInteger(q)||q<1||q>stock||DC[level]===undefined)
-      throw Error('Check the item level and choose a whole quantity within the stack.');
-    const cp=priceCP(item,q), crafted=item.getFlag(MODULE_ID,'crafted');
-    const paid=crafted?Math.floor(crafted.paid*q/crafted.quantity):null;
-    if(paid!==null&&(!Number.isSafeInteger(paid)||paid<0))throw Error('Invalid recorded crafting cost.');
-    const {material,rates}=recipeFor(item);
-    validateRates(rates);
-    const basis=Math.min(cp,paid??cp);
-    if(!Number.isSafeInteger(basis)||basis>Number.MAX_SAFE_INTEGER/100)throw Error('Invalid salvage price.');
-    return {itemId,name:item.name,stock,q,dc:DC[level],material,rates,values:rates.map(n=>Math.floor(basis*n/100))};
-}
-
-export async function salvage(actor,itemId,quantity,preview) {
-  return locked(actor,async s=>{
-    const quote=preview??salvagePreview(actor,itemId,quantity);
-    function verify(){
-      if(JSON.stringify(quote)!==JSON.stringify(salvagePreview(actor,itemId,quantity))||
-         JSON.stringify(getState(actor))!==JSON.stringify(s))
-        throw Error('Inventory or ledger changed. Review salvage again.');
-    }
-    verify();
-    const item=actor.items.get(itemId);
-    const outcome=await roll(actor,quote.dc,'Salvage: '+quote.q+' × '+quote.name);
-    if(outcome===null)return;
-    verify();
-    const value=quote.values[outcome], left=quote.stock-quote.q;
-    if(!Number.isSafeInteger(s.credit+value))throw Error('Invalid credit balance.');
-    const source=item.toObject();
-    if(left)await item.update({'system.quantity':left});
-    else await item.delete();
-    if(left?actor.items.get(itemId)?.quantity!==left:actor.items.has(itemId))
-      throw Error('Inventory change failed. Check the stack before retrying.');
-    s.credit+=value;
-    s.salvageHistory=[...(s.salvageHistory??[]),{...quote,outcome,value,date:new Date().toISOString()}].slice(-100);
-    try { await save(actor,s); }
-    catch(error){
-      if(getState(actor).credit!==s.credit){
-        if(left)await item.update({'system.quantity':quote.stock});
-        else await actor.createEmbeddedDocuments('Item',[source],{keepId:true});
-      }
-      throw error;
-    }
-    return value;
-  });
-}
 export async function awardMaterials(actor,cp) {
   return locked(actor,async s=>{if(!enabled('craftHarvesting'))throw Error('Harvesting is disabled.');s.credit+=integer(cp,0,100000000);await save(actor,s);});
 }
@@ -407,7 +309,6 @@ export async function openAdvancedCrafting(actor) {
     const base=(inventor(actor)&&enabled('craftInventorSlots')?'<p>Prototype slots: '+prototypeSlots(actor.level)+'; installed: '+(mounted||'none')+'</p>':'')+'<p>Material credit: '+gp(s.credit)+' | Completed projects: '+s.projects.filter(p=>p.phase==='complete').length+' | Known designs: '+s.designs.length+'</p><ul>'+rows+'</ul>';
     if(!game.user.isGM){await ask('Advanced Crafting — '+actor.name,base+'<p>Ask the GM to approve and advance projects.</p>',[['close','Close']]);return;}
     const buttons=[['start','New project'],['work','Log hours'],['check','Roll check'],['field','Approve field test'],['finish','Complete'],['cancelProject','Cancel project'],['close','Close']];
-    if(enabled('craftSalvageItems'))buttons.splice(-1,0,['salvage','Salvage'],['database','Salvage database']);
     if(enabled('craftHarvesting'))buttons.splice(-1,0,['materials','Award materials']);
     if(enabled('craftReverseEngineering'))buttons.splice(-1,0,['formula','Reverse engineer']);
     if(enabled('craftCatalog'))buttons.splice(-1,0,['catalog','Import homebrew items']);
@@ -432,22 +333,6 @@ export async function openAdvancedCrafting(actor) {
           (p.critical&&enabled('craftQuality')?select('quality1','Property 1',[['','None'],...QUALITY.filter(q=>q[1]<=p.rank).map(q=>[q[0],q[0]])])+select('quality2','Property 2',[['','None'],...QUALITY.filter(q=>q[1]<=p.rank).map(q=>[q[0],q[0]])]):''),
           [['pay','Pay and create item'],['cancel','Cancel']]);
         if(b?.action==='pay')await completeProject(actor,a.id,{properties:[b.quality1,b.quality2].filter(Boolean),useCredit:b.useCredit});
-      } else if(a.action==='database')await database(actor);
-      else if(a.action==='salvage'){
-        const choices=actor.items.filter(i=>physicalTypes.includes(i.type)).map(i=>[i.id,i.name+' × '+(i.quantity??1)]);
-        if(!choices.length)throw Error('No physical items in inventory.');
-        const b=await ask('Salvage equipment',select('item','Inventory item',choices)+input('qty','Quantity','number','1'),[['preview','Preview'],['cancel','Cancel']]);
-        if(b?.action!=='preview')continue;
-        const p=salvagePreview(actor,b.item,Number(b.qty));
-        const rows=outcomes.map((label,i)=>
-          '<tr><td>'+label+'</td><td>'+p.values[i]+' cp</td></tr>').join('');
-        const c=await ask('Confirm salvage','<p>Crafting DC '+p.dc+' • '+esc(p.material)+' • Crafting credit only</p><table>'+rows+'</table>'+
-          '<p>Every result destroys '+p.q+' × '+esc(p.name)+'. Remaining quantity: '+(p.stock-p.q)+'.</p>'+
-          checkbox('confirm','I understand this is permanent'),[['cancel','Cancel'],['salvage','Roll and salvage']]);
-        if(c?.action==='salvage'&&c.confirm){
-          const earned=await salvage(actor,p.itemId,p.q,p);
-          if(earned!==undefined)ui.notifications.info('Recovered '+earned+' cp in crafting credit.');
-        }
       } else if(a.action==='materials'){
         const b=await ask('Award harvested materials',input('cp','Value in copper pieces','number','100'),[['award','Award'],['cancel','Cancel']]);
         if(b?.action==='award')await awardMaterials(actor,b.cp);

@@ -1,5 +1,11 @@
 # PF2E Homebrew Rules
 
+## 1.4.3 — Crafting loss payments
+
+Choose Pay loss with credit on a Craft card with a material charge. Matching materials, generic stock and stored credit cover the loss first. Review any remaining coins before confirming, or choose coins alone. Ordinary failures remain free when no charge applies.
+
+In Advanced Crafting, the GM can select a project and use Pay loss with credit, or choose credit when cancelling. Settled losses are removed from the final bill.
+
 ## 1.4.2 — Payment choices and salvage proficiency
 
 Pay with coins remains available on standard Craft cards and advanced projects, even with Require Crafting Materials enabled. Coin payment leaves materials and Crafting Credit untouched.
@@ -52,7 +58,7 @@ Formerly PF2e Gestalt. The internal module ID (`pf2e-gestalt`), installation man
 
 Dual Class, Ancestry Paragon, Skill Paragon, and item-based relic management for Pathfinder Second Edition in Foundry VTT.
 
-Version **1.4.2**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
+Version **1.4.3**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
 
 ## Requirements
 

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {catalog,GENERIC,portions,requirement,grantStock,sources} from '../scripts/materials.mjs';
-import {balanceOf,payCard,purchasePlan,awardCredit,registerCreditHooks} from '../scripts/credit.mjs';
+import {reviewLoss,balanceOf,payCard,purchasePlan,awardCredit,registerCreditHooks} from '../scripts/credit.mjs';
 import {recipeFor,salvage,salvagePreview,reviewRequest} from '../scripts/salvage.mjs';
-import {completeProject} from '../scripts/advanced-crafting.mjs';
+import {cancelProject,completeProject} from '../scripts/advanced-crafting.mjs';
 const mod='pf2e-gestalt';
 const data={type:'armor',name:'Full Plate',system:{quantity:1,slug:'full-plate',price:{value:{gp:20}}}};
 function world(){
@@ -28,7 +28,7 @@ function world(){
   globalThis.foundry={utils:{escapeHTML:String},applications:{api:{DialogV2:{confirm:async()=>true}}}};
   globalThis.ChatMessage={getSpeaker:()=>({}),create:async()=>true};
   globalThis.ui={notifications:{info:()=>{}}};
-  class Coins{static fromPrice(p,n){const copperValue=p.value.gp*100*n;return {copperValue,scale:k=>({copperValue:copperValue*k})};}}
+  class Coins{static fromPrice(p,n){const copperValue=p.value.gp*100*n;const coin=v=>({copperValue:v,scale:k=>coin(Math.floor(v*k))});return coin(copperValue);}}
   const value=c=>(c.cp??0)+10*(c.sp??0)+100*(c.gp??0);
   const actor={uuid:'a',type:'character',isOwner:true,testUserPermission:()=>true,level:5,items,skills:{crafting:{rank:2,roll:()=>({degreeOfSuccess:2})}},
     getFlag:(_,k)=>flags[k],setFlag:(_,k,v)=>flags[k]=structuredClone(v),cash:3000,
@@ -201,4 +201,38 @@ test('strict Craft cards retain native coin handlers alongside both material opt
     button.onclick();
   }
   assert.equal(paid,2);
+});
+test('native loss uses credit and coins once without producing an item',async()=>{
+  const {actor,armor,flags}=world();
+  await grantStock(actor,await sources([{name:GENERIC,cp:60}]));
+  let render,buttons;
+  globalThis.Hooks={on:(key,fn)=>{if(key==='renderChatMessageHTML')render=fn;}};
+  globalThis.document={createElement:()=>({})};
+  globalThis.fromUuid=async()=>({...armor,isOfType:()=>true});
+  registerCreditHooks();
+  const native={replaceWith:(...b)=>buttons=b};
+  const card={dataset:{itemUuid:'plate',craftingQuantity:'2'},querySelector:()=>native};
+  render({id:'loss',actor,flags:{pf2e:{context:{options:['action:craft'],outcome:'criticalFailure'}}}},{querySelectorAll:()=>[card]});
+  const event={preventDefault(){},stopPropagation(){}};
+  await buttons[1].onclick(event);
+  await buttons[0].onclick(event);
+  assert.equal(actor.cash,2860);
+  assert.equal(balanceOf(actor),0);
+  assert.equal(actor.items.size,0);
+  assert.deepEqual(flags.craftProjects.paidLosses,['loss']);
+});
+test('declining project losses preserves credit, settling prevents a second charge at cancellation',async()=>{
+  const {actor,flags,gm}=world();
+  game.user=gm;
+  flags.craftProjects.credit=100;
+  flags.craftProjects.projects=[{id:'p',phase:'fabrication',loss:50,source:data}];
+  const settle=()=>reviewLoss(actor,data,50,{projectId:'p'});
+  foundry.applications.api.DialogV2.confirm=async()=>false;
+  assert.equal(await settle(),false);
+  assert.equal(balanceOf(actor),100);
+  foundry.applications.api.DialogV2.confirm=async()=>true;
+  await settle();
+  await cancelProject(actor,'p');
+  assert.equal(balanceOf(actor),50);
+  assert.equal(actor.cash,3000);
 });

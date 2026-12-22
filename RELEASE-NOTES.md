@@ -1,7 +1,5 @@
-# PF2E Homebrew Rules 1.4.2
+# PF2E Homebrew Rules 1.4.3
 
-Pay with coins remains available on standard Craft cards and advanced projects, even with Require Crafting Materials enabled. Coin payment leaves materials and Crafting Credit untouched.
+Choose Pay loss with credit on a Craft card with a material charge. Matching materials, generic stock and stored credit cover the loss first. Review any remaining coins before confirming, or choose coins alone. Ordinary failures remain free when no charge applies.
 
-With the requirement off, Apply credit uses the item’s recipe. Matching ingredients come first, then generic material and stored credit. Coins cover any remaining shortage after you review the price. Materials in the character’s containers count. Partial recipe materials return to their original container.
-
-Salvage requires at least Trained proficiency in Crafting. Untrained characters can still browse recipes. The module also checks proficiency when the GM approves a request.
+In Advanced Crafting, the GM can select a project and use Pay loss with credit, or choose credit when cancelling. Settled losses are removed from the final bill.

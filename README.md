@@ -1,5 +1,11 @@
 # PF2E Homebrew Rules
 
+## 1.4.1 — Material payment fix
+
+Material payments on Craft chat cards now skip unnecessary balance updates. This fixes a false “Payment cancelled” error after choosing Yes. When spending stored credit, the module verifies the saved balance before taking coins or inventory materials.
+
+No settings changes or credit conversions are required. Reload the world after updating and reopen the payment dialog.
+
 ## 1.4.0 — Material recipes and player salvage
 
 Owners can right-click inventory gear or choose Salvage on the Crafting tab. A Reclamation Station in the active workshop is selected automatically. GMs can require approval in chat. Resolved rolls destroy the selected quantity, even on a critical failure.
@@ -38,7 +44,7 @@ Formerly PF2e Gestalt. The internal module ID (`pf2e-gestalt`), installation man
 
 Dual Class, Ancestry Paragon, Skill Paragon, and item-based relic management for Pathfinder Second Edition in Foundry VTT.
 
-Version **1.4.0**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
+Version **1.4.1**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
 
 ## Requirements
 

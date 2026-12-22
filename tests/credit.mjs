@@ -107,3 +107,16 @@ await advanced.completeProject(actor,'3',{useCredit:true});
 assert.equal(credit.balanceOf(actor),0);
 assert.equal(actor.items.has('stock'),false);
 assert.equal(coins,10);
+
+// Reuse the actual chat-card click handler with only inventory credit and a no-op flag setter.
+game.user.isGM=false;
+material('only',1,50);
+actor.setFlag=async()=>undefined;
+foundry.applications.api.DialogV2.confirm=async()=>false;
+await click();
+assert.equal(credit.balanceOf(actor),50);
+assert.equal(coins,10);
+foundry.applications.api.DialogV2.confirm=async()=>true;
+await click();
+assert.equal(credit.balanceOf(actor),0);
+assert.equal(coins,0);

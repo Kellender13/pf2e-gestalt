@@ -1,8 +1,10 @@
+import {courses,isCourse,choices,choiceMenu,courseEffect,featChoices,featSource,registerApprovals,requestFeat} from './training.mjs';
 import {MODULE_ID} from './constants.mjs';
 import {settingActive} from './settings.mjs';
 import {variantControls} from './sheet-controls.mjs';
 
 export const activities=[
+  ...courses,
   ['contacts','Build a contact','city',6,'Name a local trade or faction. Request one introduction or a meeting with a willing NPC.'],
   ['council','Prepare a council brief','city',8,'Give one kingdom leader +1 circumstance on a related kingdom skill check this turn. Declare before rolling.'],
   ['militia','Drill the militia','city',12,'Give one friendly army +1 circumstance on its next initiative roll before the end of the next kingdom turn.'],
@@ -69,7 +71,7 @@ export function allocate(previous,block,{id,count,note='',use=false},limited=tru
       if(project.done+count>a.cost)throw Error('Only '+(a.cost-project.done)+' periods needed to finish.');
       project.done+=count;
       if(project.done===a.cost){
-        s.ready[id]={target};
+        s.ready[id]=isCourse(id)?{target,ticket:s.version+1}:{target};
         s.progress[id]=null;
       }else s.progress[id]=project;
     }
@@ -88,7 +90,44 @@ function describe(event){
 function authorize(actor){
   if(!active()||actor?.type!=='character'||!actor.isOwner)throw Error('An owned character and Expanded Downtime are required.');
 }
-export async function recordDowntime(actor,request,expected){
+const approved=Symbol('individual GM approval');
+async function grantFeat(actor,uuid,ticket){
+  if(!game.user.isGM||game.users.activeGM?.id!==game.user.id)throw Error('The active GM must approve.');
+  const s=ledger(actor.getFlag(MODULE_ID,'downtime'),schedule());
+  if(s.ready.featTraining?.ticket!==ticket)throw Error('That course has already been used.');
+  return recordDowntime(actor,{id:'featTraining',training:uuid,use:true},s,approved);
+}
+async function applyCourse(actor,request,s,event,permission){
+  const {id,training}=request;
+  const ticket=s.ready[id].ticket;
+  // A sheet grant can succeed even when the following flag write was interrupted.
+  // Finish recording that grant without creating another item for the same course.
+  const already=[...actor.itemTypes.effect,...actor.itemTypes.feat].find(i=>{
+    const marker=i.flags?.[MODULE_ID]?.training;
+    return marker?.ticket===ticket&&marker.id===id;
+  });
+  if(already){
+    const marker=already.flags[MODULE_ID].training;
+    if((marker.uuid??marker.key)!==training)throw Error('This course already granted '+already.name+'. Ask the GM to reconcile the ledger.');
+    event.target=already.name;
+    return;
+  }
+  let source;
+  if(id==='featTraining'){
+    if(permission!==approved||!game.user.isGM)throw Error('Request individual feat approval from the GM.');
+    const feat=await featSource(actor,training);
+    source=feat.toObject();
+    delete source._id;
+    source.system.location='bonus';
+    source._stats={...source._stats,compendiumSource:training,duplicateSource:null};
+    source.flags??={};
+    source.flags[MODULE_ID]={training:{id,uuid:training,ticket}};
+  }else source=courseEffect(actor,id,training,ticket);
+  event.target=source.name;
+  const made=await actor.createEmbeddedDocuments('Item',[source]);
+  if(!made?.some(i=>i.flags?.[MODULE_ID]?.training?.ticket===ticket))throw Error('Training grant cancelled. Check your sheet before trying again.');
+}
+export async function recordDowntime(actor,request,expected,permission){
   authorize(actor);
   if(locks.has(actor.uuid))throw Error('Downtime update pending.');
   locks.add(actor.uuid);
@@ -96,10 +135,14 @@ export async function recordDowntime(actor,request,expected){
     const block=schedule(),s=ledger(actor.getFlag(MODULE_ID,'downtime'),block);
     if(!expected||expected.block!==s.block||expected.version!==s.version)throw Error('Schedule or ledger changed. Review again.');
     const next=allocate(s,block,request,limit());
+    if(request.use&&isCourse(request.id)){
+      await applyCourse(actor,request,s,next.history.at(-1),permission);
+      if(actor.getFlag(MODULE_ID,'downtime')?.version!==s.version)throw Error('Ledger changed during training. Ask the GM to reconcile the grant.');
+    }
     await actor.setFlag(MODULE_ID,'downtime',next);
     if(actor.getFlag(MODULE_ID,'downtime')?.version!==next.version)throw Error('The downtime record could not be saved.');
     const e=next.history.at(-1),a=activity(e.id);
-    const detail=e.completed||e.use||!a.cost?a.reward:next.progress[e.id].done+' / '+a.cost+' periods';
+    const detail=e.use&&isCourse(e.id)?'Applied to character sheet.':e.completed||e.use||!a.cost?a.reward:next.progress[e.id].done+' / '+a.cost+' periods';
     const whisper=game.users.filter(u=>u.active&&(u.isGM||actor.testUserPermission(u,'OWNER'))).map(u=>u.id);
     try{
       await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),whisper,content:'<div class="pf2e chat-card"><strong>'+esc(describe(e))+'</strong><p>'+esc(detail)+'</p></div>'});
@@ -153,20 +196,33 @@ export async function openDowntime(actor){
     try{
       if(response.action==='schedule'){await newSchedule();continue;}
       const use=response.action==='use',a=activity(use?response.benefit:response.id);
+      if(use&&isCourse(a.id)){
+        const feat=a.id==='featTraining';
+        const list=feat?await featChoices(actor):choices(actor,a.id);
+        const pick=await ask(a.name,'<p>'+a.reward+'</p>'+choiceMenu(list)+
+          (feat?'<p>The GM reviews the selected feat. You keep the course if declined.</p>':''),
+          [['apply',feat?'Request GM approval':'Apply to sheet'],['back','Back']]);
+        if(pick?.action==='apply'){
+          if(feat)await requestFeat(actor,pick.training,s.ready[a.id].ticket);
+          else await recordDowntime(actor,{id:a.id,use:true,training:pick.training},s);
+        }
+        continue;
+      }
       const started=s.progress[a.id],target=use?s.ready[a.id].target:started?.target;
       const max=Math.min(remaining,a.cost?a.cost-(started?.done??0):remaining,a.id==='income'&&limit()?block.days-s.income:remaining);
       if(!use&&max<=0)throw Error('All paid days are reserved. Choose another activity.');
       const choice=await ask(a.name,'<p>'+a.reward+'</p>'+(target?'<p>'+esc(target)+'</p>':'')+
         (use?'<p>Spend this benefit now? Apply its effect at the table.</p>':
           '<label>Periods (up to '+max+') <input name="count" type="number" min="1" max="'+max+'" value="'+(a.cost?max:1)+'"></label>'+
-          (started?'':'<label>Subject, location or goal <input name="note" maxlength="100"></label>')),
+          (started?'':isCourse(a.id)?'<p>Choose the reward when you use the completed course.</p>':'<label>Subject, location or goal <input name="note" maxlength="100"></label>')),
         [['accept',use?'Spend benefit':'Commit periods'],['back','Back']]);
-      if(choice?.action==='accept')await recordDowntime(actor,{id:a.id,count:Number(choice.count),note:choice.note,use},s);
+      if(choice?.action==='accept')await recordDowntime(actor,{id:a.id,count:Number(choice.count),note:isCourse(a.id)?'Course':choice.note,use},s);
     }catch(error){ui.notifications.error(error.message);}
   }
 }
 export function registerDowntime(){
   if(!active())return;
+  registerApprovals(grantFeat);
   for(const hook of ['renderActorSheet','renderActorSheetPF2e','renderCharacterSheetPF2e'])Hooks.on(hook,(sheet,element)=>{
     const actor=sheet.actor??sheet.document;
     if(actor?.type!=='character'||!actor.isOwner)return;

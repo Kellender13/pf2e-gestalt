@@ -67,7 +67,7 @@ function trainingWorld(){
   const feat={type:'feat',uuid:'Compendium.pf2e.feats-srd.Item.1234567890abcdef',system:{category:'skill',level:{value:2}},name:'Test feat',
     toObject(){return {type:this.type,name:this.name,system:structuredClone(this.system)};}};
   globalThis.fromUuid=async uuid=>uuid===actor.uuid?actor:uuid===feat.uuid?feat:null;
-  const train=async id=>recordDowntime(actor,{id,count:activities.find(a=>a.id===id).cost,note:'Course'},state);
+  const train=async id=>recordDowntime(actor,{id,training:id==='featTraining'?feat.uuid:'crafting-2',count:id==='featTraining'?90:id==='skillTraining'?80:activities.find(a=>a.id===id).cost,note:'Course'},state);
   return {actor,feat,hooks,train,items};
 }
 test('permanent training gates skill ranks and avoids known languages',async()=>{
@@ -136,4 +136,73 @@ test('retry after a cancelled ledger save cannot grant a second training effect'
   await recordDowntime(actor,claim,state);
   assert.equal(items.effect.length,1);
   assert.equal(actor.getFlag().ready.skillTraining,null);
+});
+
+import {coursePlan,featCost} from '../scripts/training.mjs';
+import {abilities,grantAbility,hostActive,matches} from '../scripts/borrowed-abilities.mjs';
+test('permanent training reserves whole city or field days and protects paid days in either order',()=>{
+  const plan={key:'arcana-1',cost:40,target:'Arcana'};
+  const train=(s,b,count)=>allocate(s,b,{id:'skillTraining',count,plan});
+  const started=train(null,city,5);
+  assert.equal(started.used,20);
+  assert.equal(started.trainingDays,5);
+  assert.throws(()=>allocate(started,city,{id:'income',count:3}),/paid/);
+  const paid=allocate(null,city,{id:'income',count:3});
+  assert.throws(()=>train(paid,city,5),/full days/);
+  assert.equal(train(paid,city,4).used,19);
+  const away=train(started,field,7);
+  assert.equal(away.used,21);
+  assert.equal(away.progress.skillTraining.done,12);
+  const legacy=ledger({progress:{skillTraining:{done:17,target:'Course'}}},city);
+  assert.equal(train(legacy,city,1).progress.skillTraining.done,6);
+  assert.equal(allocate(null,field,{id:'technique',count:20,note:'Course'}).used,20);
+});
+test('rank and level scale cost, and a cheaper course cannot buy a higher rank',async()=>{
+  const {actor,feat}=trainingWorld();
+  assert.deepEqual([1,2,5,10,20].map(featCost),[80,90,120,170,270]);
+  assert.equal((await coursePlan(actor,'featTraining',feat.uuid)).cost,90);
+  actor.level=15;
+  for(const rank of [0,1,2,3]){
+    actor.system.skills.arcana={rank};
+    assert.equal((await coursePlan(actor,'skillTraining','arcana-'+(rank+1))).cost,40*(rank+1));
+  }
+  const state=await recordDowntime(actor,{id:'skillTraining',count:40,training:'medicine-1'},actor.getFlag());
+  await assert.rejects(recordDowntime(actor,{id:'skillTraining',use:true,training:'arcana-4'},state),/more training/);
+});
+test('matching magic abilities respect item type and equipped state',()=>{
+  const sword={uuid:'Item.source',type:'weapon',isMagical:true,system:{runes:{property:['flaming']},rules:[{key:'GrantItem'}]}};
+  assert.equal(matches(sword,{type:'armor'}),false);
+  assert.equal(matches(sword,{type:'weapon'}),true);
+  assert.equal(matches(sword,sword),false);
+  assert.equal(matches({...sword,type:'shield'},{type:'character'},true),false);
+  const options=abilities(sword,'held');
+  assert.equal(options.length,2);
+  assert.deepEqual(options[0].rules[0].definition,['item:id:held']);
+  assert.equal(options[1].key,'manual');
+  const host={isEquipped:false};
+  const effect={flags:{'pf2e-gestalt':{training:{host:'held'}}},actor:{items:new Map([['held',host]])}};
+  assert.equal(hostActive(effect),false);
+  host.isEquipped=true;
+  assert.equal(hostActive(effect),true);
+  host.isInvested=false;
+  assert.equal(hostActive(effect),false);
+});
+test('linked innovation receives one weapon or armor ability and the inventor gets a tracker',async()=>{
+  for(const [type,rune,expected] of [['weapon','flaming','AdjustStrike'],['armor','fireResistant','Resistance']]){
+    const {actor,items}=trainingWorld();
+    const source={type,uuid:'Item.magic',isMagical:true,system:{runes:{property:[rune]}}};
+    globalThis.fromUuid=async()=>source;
+    const effects=[];
+    const construct={name:'Iron',id:'iron',isOwner:true,itemTypes:{effect:effects},system:{actions:[]},items:[{type:'weapon',id:'slam'}],
+      createEmbeddedDocuments:async(_,docs)=>{effects.push(...docs);return docs;}};
+    actor.getFlag=()=>construct.id;actor.items=[];
+    game.actors=new Map([[construct.id,construct]]);
+    const choice={uuid:source.uuid,host:'construct',recipient:'iron',ability:'rune-'+rune,strike:type==='weapon'?'slam':null};
+    await grantAbility(actor,choice,1,'key');
+    assert.equal(effects[0].system.rules[0].key,expected);
+    assert.equal(effects[0].system.duration.value,30);
+    assert.deepEqual(items.effect[0].system.rules,[]);
+    await assert.rejects(grantAbility(actor,choice,2,'key'),/still active/);
+    assert.deepEqual(source.system.runes.property,[rune]);
+  }
 });

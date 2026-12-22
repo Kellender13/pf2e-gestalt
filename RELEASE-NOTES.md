@@ -1,7 +1,7 @@
-# PF2E Homebrew Rules 1.7.0
+# PF2E Homebrew Rules 1.8.0
 
-Expanded Downtime adds five courses alongside existing kingdom projects. Skill training costs 40 periods per rank, language training 30 and feat training 80. Focused practice costs 12 periods and temporary abilities cost 20. Courses carry across schedules.
+Skill and feat training reserve full days. Trained, Expert, Master and Legendary cost 40, 80, 120 and 160 days per increase. Feats cost 80 days at level 1 plus 10 days per additional level. Choose the target before starting. The GM still approves each feat.
 
-Choose Downtime → Ready benefits → Use benefit. Pick a reward to apply it to your sheet. Every bonus feat requires its own GM popup. The active GM can inspect prerequisites or review later from the whispered chat card. Declining keeps the course available.
+A full training day uses four city periods or three outside. Existing completed courses remain usable. Unfinished legacy skill and feat training converts four periods to a day, rounded up.
 
-Focused practice grants a +1 circumstance bonus to a selected check type. Temporary abilities include movement, senses and energy resistance. Each lasts 30 days of Foundry world time from redemption. Advance the world clock separately.
+Temporary ability still costs 20 periods and lasts 30 days. Choose one of 14 built-in techniques or borrow one ability from matching magical gear. The GM can link a Construct Innovation to receive weapon or armor abilities. Unsupported activations are tracked manually through their source link.

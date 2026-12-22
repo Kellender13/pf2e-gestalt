@@ -84,14 +84,29 @@ export function chapters(manifest,notes,buildings,materials){
       tip('Record the subject when you begin. The same subject stays with the project until completion. Story and kingdom effects require GM adjudication.'));
   }
   chapter('training','Expanded downtime','Train your character','library',
-    'Choose a course in Downtime. Spend whole periods over one or more schedules. Under Ready benefits, select the course and click Use benefit to pick the reward. The target is chosen at redemption. You may hold one completed course of each type.',
-    table(['Course','Periods','Sheet benefit'],activities.filter(a=>isCourse(a.id)).map(a=>[a.name,String(a.cost),a.reward]),[.25,.14,.61]),
+    'Choose a skill rank or feat before spending whole days. Training can span schedules. In Ready benefits, choose Use benefit. An eligible substitute cannot cost more than the completed training. You may hold one completed course of each type.',
+    table(['Course','Cost','Sheet benefit'],activities.filter(a=>isCourse(a.id)).map(a=>[a.name,['skillTraining','featTraining'].includes(a.id)?a.cost+'+ days':a.cost+' periods',a.reward]),[.24,.19,.57]),
     h('Approve a specific feat'),
     'Select a feat from the PF2e Feats compendium and click Request GM approval. The active GM gets a popup showing the character, feat, level, rarity and prerequisites. Inspect feat opens its sheet. Use Review feat request in the whispered chat card to return later. The GM checks access and prerequisites.',
     'Approval adds that exact bonus feat. A declined request leaves the course ready for a new selection. If the GM is offline, review the whispered card after logging in.',
     h('Durations and stacking'),
-    'Skills and languages use permanent effects. Removing them removes the training. Focused practice and Temporary ability each allow one active effect for 30 days of Foundry world time from redemption. Choose Climb or Swim Speed 10 feet, low-light vision, or resistance 3 to cold, fire or electricity.',
+    'Skills and languages use permanent effects. Removing them removes the training. Focused practice and Temporary ability each allow one active effect for 30 days of Foundry world time from redemption.',
     tip('Opening or ending a downtime schedule does not advance world time. Advance the Foundry calendar for a 30-day kingdom turn. PF2e handles circumstance bonus stacking.'));
+  chapter('training-days','Expanded downtime','Reserve full training days','scribe',
+    'A full day costs all four city periods or all three outside. You cannot reserve a training day and also book a paid day for that date. The ledger fits other activities into remaining periods. Training progress carries into later schedules, even if the location changes.',
+    table(['Target rank','Minimum level','Training days'],[['Trained','1','40'],['Expert','3','80'],['Master','7','120'],['Legendary','15','160']],[.40,.30,.30]),
+    'Each purchase advances one rank. An untrained character needs a total of 400 days to reach Legendary, subject to level requirements.',
+    table(['Feat level','1','2','5','10','15','20'],[['Full days','80','90','120','170','220','270']],[.22,.13,.13,.13,.13,.13,.13]),
+    'Example: after reserving five training days in a city week, eight periods remain and at most two of those are paid periods under the income limit. In the wilderness the same five days leave six periods.',
+    tip('Existing completed courses retain their eligibility. Unfinished v1.7 skill and feat courses convert four old periods into one day, rounding up because older records lack location data. Pick a target when resuming.'));
+  chapter('borrowed','Expanded downtime','Borrow a magic ability','runes',
+    'Finish Temporary ability for 20 periods. Select it under Ready benefits and choose Use benefit. Either apply a built-in technique or choose Borrow magic ability. Both use the same 30-day slot.',
+    h('Select a source and recipient'),
+    'Search carried items, world items or an accessible Item compendium. A weapon supplies one weapon ability, armor supplies one armor ability, and shields match shields. Other equipment must have matching usage. Choose a different host and keep it equipped and invested when required.',
+    'For a Construct Innovation the GM first opens Downtime on the inventor and chooses Link construct. Select the construct’s separate actor. A user with edit access to both sheets can apply armor or weapon abilities to it. Pick a strike for a weapon rune when available. The inventor tracks the assignment while the construct receives the effect.',
+    h('Automatic and manual abilities'),
+    'The menu labels supported passive rules and property runes. For an activation or unsupported power, name one ability and follow the linked source manually, including frequency, costs and restrictions. The source and permanent item data remain unchanged.',
+    tip('Built-in options include Climb or Swim Speed 10 feet, +5 feet land Speed, scent, low-light vision, darkvision and resistance 3 to acid, cold, electricity, fire, force, mental, poison or sonic damage.'));
   chapter('projects','Crafting','From formula to finished item','anvil',
     'The GM manages projects on the character’s Advanced Crafting sheet. Owners can inspect progress. Use one GM editor per transaction.',
     h('1   Approve the project'),

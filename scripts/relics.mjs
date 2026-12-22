@@ -1,3 +1,4 @@
+import {hostActive} from './borrowed-abilities.mjs';
 import { adjustCompanionRules, addBardingPropertyRules } from './companions.mjs';
 import { companionItemsEnabled, bardingRunesEnabled } from './settings.mjs';
 import { saveRelic } from './relic-presentation.mjs';
@@ -117,6 +118,7 @@ async function reconcile(actor,onlyItem=null) {
 export function registerRelics() {
   const results=[
     registerLibWrapper('CONFIG.Item.documentClass.prototype.prepareRuleElements',function(wrapped,...args){
+      if (!hostActive(this)) return (this.rules=[]);
       if (giftConfig(this) && (!relicsEnabled() || !isGiftActive(this.actor,this))) return (this.rules=[]);
       const rules=wrapped(...args);
       if (companionItemsEnabled() || bardingRunesEnabled()) adjustCompanionRules(this,rules);

@@ -1,5 +1,13 @@
 # PF2E Homebrew Rules
 
+## 1.9.0 — PF2e downtime activities
+
+The Downtime activity picker now groups 13 PF2e activities and related tasks separately from homebrew choices. Both use the same calendar, income limit and character ledger. More PF2e downtime actions includes additional downtime-tagged actions and feats when available.
+
+Reserve and roll starts one supported PF2e check for Craft, Repair, Subsist, Treat Disease, Create Forgery or Learn a Spell. If you cancel the native roll, the time stays reserved. Retry on the character sheet without booking again.
+
+Retrain a Feat and Retrain a Skill Increase track seven full days. Retrain a Class Feature uses a 30-day month, with additional days available by GM ruling. Resolve replacements, recovery, wages and transactions separately.
+
 ## 1.8.0 — Training days and borrowed magic
 
 Skill and feat training reserve full days. Trained, Expert, Master and Legendary cost 40, 80, 120 and 160 days per increase. Feats cost 80 days at level 1 plus 10 days per additional level. Choose the target before starting. The GM still approves each feat.
@@ -90,7 +98,7 @@ Formerly PF2e Gestalt. The internal module ID (`pf2e-gestalt`), installation man
 
 Dual Class, Ancestry Paragon, Skill Paragon, and item-based relic management for Pathfinder Second Edition in Foundry VTT.
 
-Version **1.8.0**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
+Version **1.9.0**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
 
 ## Requirements
 

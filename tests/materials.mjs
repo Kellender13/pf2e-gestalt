@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {catalog,GENERIC,portions,requirement,grantStock,sources} from '../scripts/materials.mjs';
-import {balanceOf,payCard,purchasePlan,awardCredit} from '../scripts/credit.mjs';
+import {balanceOf,payCard,purchasePlan,awardCredit,registerCreditHooks} from '../scripts/credit.mjs';
 import {recipeFor,salvage,salvagePreview,reviewRequest} from '../scripts/salvage.mjs';
 import {completeProject} from '../scripts/advanced-crafting.mjs';
 const mod='pf2e-gestalt';
@@ -139,4 +139,66 @@ test('stored credit must actually change before charging coins, regardless of th
   assert.equal(actor.cash,2500);
   assert.equal(flags.craftProjects.credit,0);
   assert.equal(actor.items.size,1);
+});
+test('optional payment prefers matching stacks inside a backpack over generic and unrelated goods',async()=>{
+  const {actor,armor,flags,settings}=world();
+  settings.requireMaterials=false;
+  const [bag]=await actor.createEmbeddedDocuments('Item',[{name:'Pack',type:'backpack',system:{quantity:1}}]);
+  const supplies=await sources([{name:'Steel Billet',cp:800},{name:'Tanned Leather',cp:150},{name:'Felt Padding',cp:100},{name:GENERIC,cp:1000},{name:'Dry Tinder',cp:300}]);
+  for(const row of supplies.slice(0,3))row.system.containerId=bag.id;
+  await grantStock(actor,supplies);
+  const bill=purchasePlan(actor,flags.craftProjects,armor,2000,2000,1000);
+  assert.deepEqual(bill.plan.rows.map(r=>r.item.name),['Steel Billet','Tanned Leather','Felt Padding']);
+  assert.ok(bill.plan.rows.every(r=>r.item.system.containerId===bag.id));
+  await payCard(actor,armor,1,false,2000,1000,bill.plan.key);
+  assert.equal(actor.cash,2000);
+  assert.equal(balanceOf(actor),1350);
+  const change=[...actor.items.values()].filter(i=>i.type==='treasure'&&i.system.containerId===bag.id);
+  assert.equal(change.length,1);
+  assert.equal(change[0].getFlag(mod,'materialCP'),50);
+});
+test('optional payment leaves unrelated inventory untouched and charges coins for missing ingredients',async()=>{
+  const {actor,settings,flags,armor}=world();
+  settings.requireMaterials=false;
+  await grantStock(actor,await sources([{name:'Steel Billet',cp:800},{name:'Glass Blank',cp:200}]));
+  const bill=purchasePlan(actor,flags.craftProjects,armor,2000,2000,1000);
+  assert.equal(bill.credit,800);assert.equal(bill.coins,1200);
+  await payCard(actor,armor,1,false,2000,1000,bill.plan.key);
+  assert.equal(actor.cash,1800);assert.equal(balanceOf(actor),200);
+});
+test('gold-only project ignores required ingredients and leaves existing balances untouched',async()=>{
+  const {actor,flags,gm}=world();game.user=gm;
+  flags.craftProjects.credit=50;
+  flags.craftProjects.projects=[{id:'p',phase:'payment',retail:2000,rank:1,days:0,loss:0,quantity:1,source:data,complexity:-1}];
+  await completeProject(actor,'p',{coinsOnly:true});
+  assert.equal(actor.cash,1500);assert.equal(balanceOf(actor),50);
+});
+test('untrained characters cannot start salvage or finish a pending request',async()=>{
+  const {actor,armor,player,gm}=world();actor.items.set(armor.id,armor);
+  const quote=salvagePreview(actor,armor.id,1);
+  actor.skills.crafting.rank=0;
+  assert.throws(()=>salvagePreview(actor,armor.id,1),/Trained/);
+  await assert.rejects(salvage(actor,armor.id,1,quote),/Trained/);
+  game.user=gm;
+  await assert.rejects(reviewRequest({author:player,getFlag:(_,k)=>k==='salvageRequest'?{actor:actor.uuid,quote}:null},true),/Trained/);
+  assert.ok(actor.items.has(armor.id));
+});
+test('strict Craft cards retain native coin handlers alongside both material options',()=>{
+  const {actor,settings}=world();
+  settings.craftSalvage=false;
+  const hooks={};
+  globalThis.Hooks={on:(key,fn)=>{hooks[key]=fn;}};
+  globalThis.document={createElement:()=>({})};
+  registerCreditHooks();
+  let paid=0;
+  const buttons=[true,false].map(half=>({classList:{contains:()=>half},textContent:half?'10 gp':'20 gp',
+    onclick:()=>paid++,after(button){this.material=button;}}));
+  const card={querySelector:()=>null,querySelectorAll:()=>buttons};
+  hooks.renderChatMessageHTML({actor,flags:{pf2e:{context:{options:['action:craft'],outcome:'success'}}}},{querySelectorAll:()=>[card]});
+  for(const button of buttons){
+    assert.match(button.textContent,/Pay with coins/);
+    assert.match(button.material.textContent,/Use materials/);
+    button.onclick();
+  }
+  assert.equal(paid,2);
 });

@@ -228,7 +228,7 @@ function qualitySelection(p,keys) {
   if(p.rank===4&&choices.filter(q=>q[1]===4).length>1)throw Error('Only one legendary property allowed.');
   return choices;
 }
-export async function completeProject(actor,id,{properties=[],useCredit=false,amount,expectedPlan,expectedTotal}={}) {
+export async function completeProject(actor,id,{properties=[],useCredit=false,coinsOnly=false,amount,expectedPlan,expectedTotal}={}) {
   return locked(actor,async s=>{
     const p=target(s,id);assertPhase(p,'payment');
     const selections=qualitySelection(p,properties);
@@ -236,8 +236,8 @@ export async function completeProject(actor,id,{properties=[],useCredit=false,am
     if(expectedTotal!==undefined&&expectedTotal!==total)throw Error('Price changed. Review payment again.');
     if(useCredit&&!enabled('craftSalvage'))throw Error('Crafting Credit is disabled.');
     const balance=balanceOf(actor,s);
-    const base=useCredit&&amount===undefined?purchasePlan(actor,s,p.source,p.retail,total):null;
-    const {credit,coins,plan,required}=purchasePlan(actor,s,p.source,p.retail,total,useCredit?(amount??base.max??Math.min(balance,total)):0);
+    const base=!coinsOnly&&useCredit&&amount===undefined?purchasePlan(actor,s,p.source,p.retail,total):null;
+    const {credit,coins,plan,required}=purchasePlan(actor,s,p.source,p.retail,total,!coinsOnly&&useCredit?(amount??base.max??Math.min(balance,total)):0,coinsOnly);
     if(expectedPlan&&expectedPlan!==plan.key)throw Error('Credit changed. Review payment again.');
     const source=clone(p.source);
     // Use the module's actual paid cost for provenance; PF2e's ordinary sell action is not intercepted.
@@ -365,7 +365,7 @@ export async function openAdvancedCrafting(actor) {
       else if(a.action==='check')await checkProject(actor,a.id,{genius:a.genius});
       else if(a.action==='field')await fieldTest(actor,a.id);
       else if(a.action==='finish'){
-        await reviewProject(actor,a.id,false);
+        await reviewProject(actor,a.id,null);
       } else if(a.action==='materials'){
         const b=await ask('Award harvested materials',input('cp','Value in copper pieces','number','100'),[['award','Award'],['cancel','Cancel']]);
         if(b?.action==='award')await awardMaterials(actor,b.cp);
@@ -390,20 +390,27 @@ async function reviewProject(actor,id,apply){
   requireGM(actor);
   const s=getState(actor);
         const p=target(s,id);assertPhase(p,'payment');
-        const preview=purchasePlan(actor,s,p.source,p.retail,projectCost(p)+p.loss);
+        if(apply===null&&(enabled('requireMaterials')||enabled('craftSalvage'))){
+          const choice=await ask('Choose payment','<p>'+esc(p.name)+' · '+gp(projectCost(p)+p.loss)+'</p>',
+            [['cancel','Cancel'],['coins','Pay with coins'],['materials','Use materials']]);
+          if(!['coins','materials'].includes(choice?.action))return;
+          apply=choice.action==='materials';
+        }
+        const coinsOnly=!apply;
+        const preview=purchasePlan(actor,s,p.source,p.retail,projectCost(p)+p.loss,0,coinsOnly);
         const b=await ask('Complete '+p.name,'<p>Total: '+gp(projectCost(p)+p.loss)+'</p>'+(preview.required?'<p>'+esc(preview.plan.detail)+' · Remaining '+gp(preview.coins)+'</p>':'')+
-          (enabled('craftSalvage')?'<p>Balance '+gp(balanceOf(actor,s))+'</p>'+input('amount','Optional credit (cp, 0 for coins only)','number',String(apply?(preview.max??Math.min(balanceOf(actor,s),projectCost(p)+p.loss)):0)):'')+
+          (apply&&enabled('craftSalvage')?'<p>Balance '+gp(balanceOf(actor,s))+'</p>'+input('amount','Maximum optional credit (cp)','number',String(preview.required?0:Math.min(balanceOf(actor,s),projectCost(p)+p.loss))):'')+
           (p.critical&&enabled('craftQuality')?select('quality1','Property 1',[['','None'],...QUALITY.filter(q=>q[1]<=p.rank).map(q=>[q[0],q[0]])])+select('quality2','Property 2',[['','None'],...QUALITY.filter(q=>q[1]<=p.rank).map(q=>[q[0],q[0]])]):''),
           [['pay','Pay and create item'],['cancel','Cancel']]);
         if(b?.action!=='pay')return;
         const total=projectCost(p)+p.loss, amount=Number(b.amount??0);
-        const bill=purchasePlan(actor,s,p.source,p.retail,total,amount),plan=bill.plan;
-        if((amount||bill.required)&&!await foundry.applications.api.DialogV2.confirm({window:{title:'Confirm payment'},content:'<p>Credit '+gp(amount)+' · Coins due '+gp(bill.coins)+' · Credit left '+gp(bill.remaining)+'</p><p>'+esc(plan.detail)+'</p>',rejectClose:false}))return;
-        await completeProject(actor,id,{properties:[b.quality1,b.quality2].filter(Boolean),useCredit:amount>0,amount,expectedPlan:plan.key,expectedTotal:total});
+        const bill=purchasePlan(actor,s,p.source,p.retail,total,amount,coinsOnly),plan=bill.plan;
+        if((amount||bill.required)&&!await foundry.applications.api.DialogV2.confirm({window:{title:'Confirm payment'},content:'<p>Credit '+gp(bill.credit)+' · Coins due '+gp(bill.coins)+' · Credit left '+gp(bill.remaining)+'</p><p>'+esc(plan.detail)+'</p>',rejectClose:false}))return;
+        await completeProject(actor,id,{properties:[b.quality1,b.quality2].filter(Boolean),coinsOnly,useCredit:amount>0,amount,expectedPlan:plan.key,expectedTotal:total});
 
 }
 async function postProject(actor,p){
-  if(!enabled('craftSalvage')||p.phase!=='payment')return;
+  if(!(enabled('craftSalvage')||enabled('requireMaterials'))||p.phase!=='payment')return;
   await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),whisper:ChatMessage.getWhisperRecipients('GM').map(u=>u.id),
     flags:{[MODULE_ID]:{projectPayment:p.id}},
     content:'<div class="pf2e chat-card"><strong>'+esc(p.name)+'</strong><p>Crafting total · '+gp(projectCost(p)+p.loss)+'</p><div class="card-buttons"></div></div>'});
@@ -415,9 +422,9 @@ export function registerAdvancedCraftingHooks() {
     const controls=root.querySelector('.card-buttons');
     if(!controls||controls.children.length)return;
     if(getState(actor).projects.find(p=>p.id===id)?.phase!=='payment'){controls.textContent='Payment closed';return;}
-    for(const apply of enabled('craftSalvage')?[false,true]:[false]){
+    for(const apply of (enabled('craftSalvage')||enabled('requireMaterials'))?[false,true]:[false]){
       const button=document.createElement('button');button.type='button';
-      button.textContent=apply?'Apply credit':enabled('requireMaterials')?'Use materials and coins':'Pay with coins';
+      button.textContent=apply?'Use materials':'Pay with coins';
       button.onclick=event=>{event.stopPropagation();reviewProject(actor,id,apply).catch(e=>ui.notifications.error(e.message));};
       controls.append(button);
     }

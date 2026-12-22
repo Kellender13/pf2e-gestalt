@@ -1,15 +1,10 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-const load=async(name,header='')=>import('data:text/javascript;base64,'+Buffer.from(
- "const MODULE_ID='test',enabled=k=>['craftSalvage','advancedCrafting','salvageEnabled'].includes(k);"+header+
- readFileSync('scripts/'+name+'.mjs','utf8').replace(/^import .*$/gm,'')).toString('base64'));
-globalThis.game={user:{isGM:true},users:[],settings:{get:()=>({entries:[]})}};
+import * as credit from '../scripts/credit.mjs';
+import * as advanced from '../scripts/advanced-crafting.mjs';
+import * as salvage from '../scripts/salvage.mjs';
+globalThis.game={user:{isGM:true},users:[],settings:{get:(_,k)=>k==='salvageRecipes'?{entries:[{key:'weapon:sword',material:'Steel Billet',rates:[0,50,75,100]}]}:['craftSalvage','advancedCrafting','salvageEnabled'].includes(k)}};
 globalThis.ChatMessage={getSpeaker:()=>({}),create:async()=>true};
 globalThis.foundry={utils:{escapeHTML:String}};
-const credit=globalThis.credit=await load('credit');
-const shared='const {purchasePlan,materialUnit,paymentLocks:locks,creditSplit,receipt,balanceOf,planCredit,consumeStock}=globalThis.credit;';
-const advanced=await load('advanced-crafting',shared);
-const salvage=await load('salvage',shared);
 const flags={};let coins=100,fail=false;
 class Coins{static fromPrice(price,q){return {copperValue:price*q,scale:n=>({copperValue:price*q*n})};}}
 const actor={uuid:'a',isOwner:true,type:'character',level:2,skills:{crafting:{rank:1,roll:()=>({degreeOfSuccess:2})}},
@@ -18,7 +13,7 @@ const actor={uuid:'a',isOwner:true,type:'character',level:2,skills:{crafting:{ra
  inventory:{coins:new Coins(),removeCoins:async({cp=0,sp=0,gp=0})=>{const n=cp+10*sp+100*gp;if(coins<n)return false;coins-=n;return true;},
  addCoins:async({cp,sp,gp})=>coins+=cp+10*sp+100*gp},
  createEmbeddedDocuments:async()=>fail?[]:[{id:'new'}]};
-const item={name:'Sword',price:100,toObject:()=>({system:{}})};
+const item={type:'weapon',name:'Sword',price:100,toObject:()=>({system:{}})};
 const balance=()=>flags.craftProjects.credit;
 await credit.awardCredit(actor,80,'Foraging');
 await credit.awardCredit(actor,40,'Found materials');
@@ -38,7 +33,7 @@ actor.items=new Map([['s',{...item,type:'weapon',level:1,quantity:1,price:{gp:1}
 actor.items.some=()=>false;
 await salvage.salvage(actor,'s',1);
 assert.deepEqual([balance(),coins,flags.salvageLedger.credit],[85,60,0]);
-const p={phase:'payment',source:{type:'weapon',system:{}},retail:30,loss:0,complexity:-1,quantity:1,rank:1};
+const p={phase:'payment',source:{type:'weapon',name:'Sword',system:{}},retail:30,loss:0,complexity:-1,quantity:1,rank:1};
 flags.craftProjects.projects=[{...p,id:'1'},{...p,id:'2'}];
 await advanced.completeProject(actor,'1');
 assert.deepEqual([balance(),coins],[85,30]);
@@ -72,7 +67,7 @@ assert.deepEqual([balance(),coins],[15,10]);
 
 // Actual inventory is the source of truth. Merchants handle the coin side.
 function material(id,quantity,unit){
-  const row={id,name:'Steel',quantity,type:'treasure',getFlag:(_,k)=>k==='materialCP'?unit:null,
+  const row={id,name:'Steel Billet',quantity,type:'treasure',getFlag:(_,k)=>k==='materialCP'?unit:null,
     update:async change=>{row.quantity=change['system.quantity'];},
     delete:async()=>actor.items.delete(id),toObject:()=>({id,quantity:row.quantity,unit})};
   actor.items.set(id,row);
@@ -89,7 +84,7 @@ assert.equal(coins,10); // No second coin payment from the module
 actor.items.delete('stock');
 assert.equal(credit.balanceOf(actor),15);
 material('stock',2,100);
-const stale=credit.planCredit(actor,flags.craftProjects,75);
+const stale=credit.purchasePlan(actor,flags.craftProjects,item,75,75,75).plan;
 actor.items.get('stock').quantity=3;
 await assert.rejects(credit.payCard(actor,{...item,price:75},1,false,75,75,stale.key),/changed/);
 await credit.payCard(actor,{...item,price:75},1,false,75,75);

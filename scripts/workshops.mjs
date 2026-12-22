@@ -1,6 +1,6 @@
 import {MODULE_ID} from './constants.mjs';
 import {settingActive as enabled} from './settings.mjs';
-import {ART,COLS,SLOTS,TIERS,UPGRADES,install,upgrade,effects} from './workshop-rules.mjs';
+import {GRADES,ART,COLS,SLOTS,TIERS,UPGRADES,install,upgrade,effects} from './workshop-rules.mjs';
 
 // Read-only adapter for Kingdom Building, Camping & Weather 6.4.1.
 // No imports, hooks or document writes in the external module.
@@ -165,18 +165,23 @@ export async function openWorkshops(){
     }catch(e){ui.notifications.error(e.message);return;}
   }
 }
+export const stationEffects=(room,item)=>effects(room,item,enabled('workshopRanks'));
+export function materialPrice(cp,stats){
+  return enabled('workshopMaterials')&&stats?.efficiency?cp-Math.floor(cp*stats.efficiency/100):cp;
+}
 function boardContent(room){
   const stats=effects(room), count=room.layout.filter(Boolean).length;
   const lots=room.layout.map((id,i)=>{
     const u=upgrade(id);
     return '<label data-lot="'+i+'"><input type="radio" name="lot" value="'+i+'" '+(i===0?'checked':'')+'><span>'+
-      (u?'<img src="'+u.img+'" alt="">':'<b>＋</b>')+'<small>'+(i+1)+' · '+(u?u.name:'Vacant')+'</small></span></label>';
+      (u?'<img src="'+u.img+'" alt="">':'<b>＋</b>')+'<small>'+(i+1)+' · '+(u?u.name+(enabled('workshopRanks')?' · '+GRADES[(room.grades?.[id]||1)-1]:''):'Vacant')+'</small></span></label>';
   }).join('');
   const summaries=room.layout.filter(Boolean).map(id=>'<li><strong>'+upgrade(id).name+'</strong> '+upgrade(id).description+'</li>').join('');
   return '<section class="hbr-board"><header>'+TIERS[room.tier]+' · '+count+'/'+room.layout.length+' lots · '+room.layout.reduce((s,id)=>s+(upgrade(id)?.price??0),0)+' GP installed</header>'+
     '<div class="hbr-grid" style="--cols:'+COLS[room.tier]+';background-image:url('+ART+'floor.webp)">'+lots+'</div>'+
     '<p>Research +'+stats.research+' · Salvage +'+stats.salvage+' · Invention RP saved '+stats.rp+'</p>'+
     '<select name="station">'+options(UPGRADES.filter(u=>u.tier<=room.tier).map(u=>[u.id,u.name+' · '+u.price+' GP'+(room.layout.includes(u.id)?' · move':'')]))+'</select>'+
+    (enabled('workshopRanks')?'<label>Installed station tier <select name="grade">'+options(GRADES.map((name,i)=>[i+1,name]))+'</select></label><p>Select an occupied lot and click Set station tier. Each step adds 5 percentage points to station time savings or recovery.</p>':'')+
     '<p data-detail></p><p>Choose a lot or drop an upgrade on it. The GM handles payment separately. Adjacent lots share an edge.</p>'+
     '<details><summary>Installed effects and placement bonuses</summary><ul>'+summaries+'</ul></details></section>';
 }
@@ -205,7 +210,7 @@ async function board(key){
     if(!room)throw Error('Workshop unavailable.');
     const scene=sceneFor(room);
     const a=await dialog().wait({window:{title:esc(room.label)},position:{width:650},content:boardContent(room),render:renderBoard,rejectClose:false,
-      buttons:[close,form('install','Install / move'),form('remove','Remove'),form('scene',scene?'Sync scene':'Create scene'),
+      buttons:[close,...(enabled('workshopRanks')?[form('grade','Set station tier')]:[]),form('install','Install / move'),form('remove','Remove'),form('scene',scene?'Sync scene':'Create scene'),
         ...(scene?[form('view','View scene')]:[]),...(key.startsWith('shop:')&&room.tier<5?[form('tier','Upgrade tier')]:[])]});
     if(!a)return;
     try{
@@ -216,7 +221,17 @@ async function board(key){
           await save({...room,tier:room.tier+1,layout:room.layout.concat(Array(SLOTS[room.tier+1]-room.layout.length).fill(null))},room);
         continue;
       }
+      if(a.action==='grade'&&enabled('workshopRanks')){
+        const id=room.layout[Number(a.lot)],grade=Number(a.grade);
+        if(!upgrade(id)||!GRADES[grade-1])throw Error('Select an installed station and tier.');
+        await save({...room,grades:{...room.grades,[id]:grade}},room);
+        continue;
+      }
       const next=install(room,Number(a.lot),a.action==='remove'?null:a.station);
+      if(a.action==='remove'&&next.grades){
+        next.grades={...next.grades};
+        delete next.grades[room.layout[Number(a.lot)]];
+      }
       await save(next,room);
     }catch(error){ui.notifications.error(error.message);}
   }
@@ -233,4 +248,18 @@ export function registerWorkshopHooks(){
     header.append(button);
   };
   for(const hook of ['renderActorDirectory','renderActorDirectoryPF2e','renderActorDirectoryPF2E'])Hooks.on(hook,append);
+}
+
+export function stationSummary(stats,{check=true,time=true,materials=true,quality=false}={}){
+  if(!stats?.parts)return '';
+  const lines=[];
+  for(const part of stats.parts){
+    const notes=[];
+    if(check&&part.check)notes.push('+'+part.check+' check');
+    if(time&&part.time)notes.push('−'+part.time+'% time');
+    if(materials&&enabled('workshopMaterials')&&part.rank===stats.best&&!['core','tools'].includes(part.id))notes.push('−'+stats.efficiency+'% materials (best only)');
+    if(quality&&!['core','tools'].includes(part.id))notes.push('quality access');
+    if(notes.length)lines.push((enabled('workshopRanks')?GRADES[part.rank-1]+' ':'')+part.name+' ('+notes.join(', ')+')');
+  }
+  return lines.join(' · ');
 }

@@ -236,3 +236,16 @@ test('declining project losses preserves credit, settling prevents a second char
   assert.equal(balanceOf(actor),50);
   assert.equal(actor.cash,3000);
 });
+test('material efficiency reduces actual recipe debit once on native and advanced payments',async()=>{
+  const {actor,settings,armor,flags,gm}=world();
+  Object.assign(settings,{workshopMaterials:true,workshopRanks:true,craftWorkshops:true,activeWorkshopChecks:true});
+  const room={tier:2,layout:['armor','forge'],grades:{armor:4,forge:2}};
+  await grantStock(actor,await sources([{name:GENERIC,cp:1600}]));
+  await payCard(actor,armor,1,true,800,0,undefined,room);
+  assert.equal(balanceOf(actor),800);
+  game.user=gm;
+  flags.craftProjects.projects=[{id:'p',phase:'payment',retail:2000,rank:1,days:0,loss:0,quantity:1,source:data,complexity:-1,upgrades:{efficiency:20}}];
+  await completeProject(actor,'p');
+  assert.equal(actor.cash,2600);
+  assert.equal(balanceOf(actor),0);
+});

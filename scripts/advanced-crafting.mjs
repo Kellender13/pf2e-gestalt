@@ -1,5 +1,5 @@
-import {facilities,openWorkshops} from './workshops.mjs';
-import {effects} from './workshop-rules.mjs';
+import {materialPrice,stationEffects,stationSummary,facilities,openWorkshops} from './workshops.mjs';
+
 import { reviewLoss, awardCredit, materialUnit, paymentLocks as locks, receipt, purchasePlan, balanceOf, consumeStock } from './credit.mjs';
 import { MODULE_ID } from './constants.mjs';
 import { settingActive as enabled } from './settings.mjs';
@@ -67,7 +67,8 @@ const integer=(v,min,max)=>{const n=Number(v);if(!Number.isInteger(n)||n<min||n>
 const physicalTypes=['ammo','ammunition','book','armor','weapon','equipment','consumable','shield','treasure','backpack'];
 const rankOf=a=>Number(a.skills?.crafting?.rank??a.system?.skills?.crafting?.rank??0);
 const inventor=a=>enabled('craftInventor')&&a.itemTypes.class.some(c=>c.slug==='inventor'||c.system?.slug==='inventor');
-const projectCost=p=>craftCost(p.retail,p.rank,enabled('craftExtraWork')?p.days:0,p.critical&&enabled('craftCriticalDiscount'),enabled('craftProficiencyPricing'));
+const projectPrice=p=>enabled('craftWorkshops')?materialPrice(p.retail,p.upgrades):p.retail;
+const projectCost=p=>craftCost(projectPrice(p),p.rank,enabled('craftExtraWork')?p.days:0,p.critical&&enabled('craftCriticalDiscount'),enabled('craftProficiencyPricing'));
 const fabricationNext=p=>p.complexity<0?'payment':enabled('craftFieldTesting')?'fieldTest':enabled('craftRefinement')?'refinement':'payment';
 const getState=a=>clone(a.getFlag(MODULE_ID,'craftProjects')??{projects:[],credit:0,designs:[]});
 const save=(a,s)=>a.setFlag(MODULE_ID,'craftProjects',s);
@@ -103,7 +104,23 @@ async function pay(actor,cp) {
 async function refund(actor,cp) {
   if(cp>0)await actor.inventory.addCoins({gp:Math.floor(cp/100),sp:Math.floor(cp%100/10),cp:cp%10});
 }
-async function roll(actor,dc,label,workshop=0,extra=0) {
+function projectDetails(p,research=false){
+  if(!enabled('workshopDetails')||!enabled('craftWorkshops')||!p?.city)return '';
+  const check=enabled('craftWorkshopCheck'),time=enabled('craftWorkshopTime');
+  const stats=p.upgrades;
+  const labels=[esc(p.city.label)];
+  const [base,mult]=WORKSHOPS[p.workshop];
+  if(check)labels.push('Base +'+base+' · Combined +'+Math.min(3,base+((research?stats?.research:stats?.check)??0))+' circumstance');
+  if(time)labels.push('Time ×'+mult);
+  if(research){
+    if(stats?.research&&(check||time))labels.push('Research Library'+(check?' +1':'')+(time?' −'+(stats.researchTime??20)+'% time':''));
+    if(stats?.rpApplied)labels.push('Library and Power Core −1 RP');
+  }else labels.push(stationSummary(stats,{check,time,quality:enabled('craftQuality')&&enabled('workshopQuality')&&p.source.type!=='consumable'}));
+  return labels.filter(Boolean).join(' · ');
+}
+async function roll(actor,dc,label,workshop=0,extra=0,project) {
+  const details=projectDetails(project,project?.phase!=='fabrication');
+  if(details)label+=' · '+details;
   const stat=actor.skills?.crafting;
   const check=stat?.check??stat;
   if(!check?.roll)throw Error('Native Crafting statistic unavailable.');
@@ -147,7 +164,7 @@ export async function startProject(actor,{uuid,quantity=1,formula=false,workshop
     if(catalogIndex>=0&&!known&&enabled('craftResearch'))complexity=Math.max(complexity,[1,1,0,2,3][catalogIndex]);
     const eng=inventor(actor), retail=priceCP(item,quantity);
     if(retail<=0)throw Error('Set a positive market price on the source item first.');
-    const upgrades=city?.layout?effects(city,item):null;
+    const upgrades=city?.layout?stationEffects(city,item):null;
     const p={upgrades,id:foundry.utils.randomID(),uuid,name:item.name,source,rank,level,quantity,retail,formula,workshop,city,eng,
       hours:craftHours(rank,actor.level,level,formula,eng&&enabled('craftInventorSpeed'),workshop,{accelerated:enabled('craftAccelerated'),familiarity:enabled('craftFamiliarity'),formulaSpeed:enabled('craftFormulaSpeed'),workshopTime:enabled('craftWorkshopTime')}),worked:0,days:0,rp:0,researchWorked:0,complexity,
       researchTime:Math.max(.5,2*(eng&&enabled('craftInventorSpeed')?(actor.level>=7?.5:.75):1)*(enabled('craftWorkshopTime')?WORKSHOPS[workshop][1]:1)),
@@ -156,17 +173,17 @@ export async function startProject(actor,{uuid,quantity=1,formula=false,workshop
     if(upgrades){
       if(enabled('craftWorkshopTime')){
         p.hours=Math.max(.5,p.hours*(100-upgrades.time)/100);
-        if(upgrades.research)p.researchTime=Math.max(.5,p.researchTime*.8);
+        if(upgrades.research)p.researchTime=Math.max(.5,p.researchTime*(100-upgrades.researchTime)/100);
       }
-      if(p.rpGoal&&upgrades.rp&&enabled('craftResearchInstitute')&&!researchInstitute)p.rpGoal=Math.max(1,p.rpGoal-1);
-      const active=upgrades.names.map(esc).join(', ')||'No matching production stations';
+      if(p.rpGoal&&upgrades.rp&&enabled('craftResearchInstitute')&&!researchInstitute&&p.rpGoal>1){p.rpGoal--;upgrades.rpApplied=true;}
+      const active=projectDetails(p)||upgrades.names.map(esc).join(', ')||'No matching production stations';
       const bonus=enabled('craftWorkshopCheck')?Math.min(3,WORKSHOPS[workshop][0]+upgrades.check):0;
       if(!await foundry.applications.api.DialogV2.confirm({window:{title:'Approve workshop benefits'},
         content:'<p>'+esc(city.label)+'</p><p>'+active+'</p><p>Fabrication +'+bonus+' · '+p.hours.toFixed(2)+' hours</p>'+
           (p.rpGoal?'<p>Research '+p.rpGoal+' RP · '+p.researchTime.toFixed(2)+' hours per check</p>':''),
         rejectClose:false}))return;
       const current=facilities().find(r=>r.key===city.key);
-      if(!current||current.tier!==city.tier||JSON.stringify(current.layout)!==JSON.stringify(city.layout))throw Error('Workshop changed. Review it again.');
+      if(!current||current.tier!==city.tier||JSON.stringify([current.layout,current.grades])!==JSON.stringify([city.layout,city.grades]))throw Error('Workshop changed. Review it again.');
     }
     s.projects.push(p);await save(actor,s);return p;
   });
@@ -194,20 +211,20 @@ export async function checkProject(actor,id,{genius=false}={}) {
     };
     if(p.phase==='research') {
       if(p.researchWorked<p.researchTime)throw Error('Complete the research hours first.');
-      const outcome=await roll(actor,p.dc+COMPLEXITY[p.complexity][1],'Research: '+p.name,p.workshop,p.upgrades?.research);
+      const outcome=await roll(actor,p.dc+COMPLEXITY[p.complexity][1],'Research: '+p.name,p.workshop,p.upgrades?.research,p);
       if(outcome===null)return;
       p.rp=researchProgress(p.rp,promote(outcome),p.eng&&enabled('craftInventorResearch')&&actor.level>=3);
       p.researchWorked=0;if(p.rp>=p.rpGoal)p.phase='fabrication';
     } else if(p.phase==='fabrication') {
       if(p.worked<p.hours)throw Error('Complete the crafting hours first.');
-      const outcome=await roll(actor,p.dc,'Fabricate: '+p.name,p.workshop,p.upgrades?.check);
+      const outcome=await roll(actor,p.dc,'Fabricate: '+p.name,p.workshop,p.upgrades?.check,p);
       if(outcome===null)return;
       p.worked=0;
       if(outcome===0&&enabled('craftFailureLoss'))p.loss+=Math.ceil(p.retail*.025);
       if(outcome>=2){p.critical=outcome===3;p.phase=fabricationNext(p);}
     } else if(p.phase==='refinement') {
       if(p.worked<p.researchTime)throw Error('Complete the refinement hours first.');
-      const outcome=await roll(actor,p.dc,'Refine: '+p.name,p.workshop,p.upgrades?.research);
+      const outcome=await roll(actor,p.dc,'Refine: '+p.name,p.workshop,p.upgrades?.research,p);
       if(outcome===null)return;
       p.worked=0;
       if(promote(outcome)>=2)p.phase='payment';
@@ -220,9 +237,18 @@ export async function checkProject(actor,id,{genius=false}={}) {
 export async function fieldTest(actor,id) {
   return locked(actor,async s=>{const p=target(s,id);assertPhase(p,'fieldTest');p.phase=enabled('craftRefinement')?'refinement':'payment';p.worked=0;await save(actor,s);await postProject(actor,p);});
 }
+export function qualityOptions(p){
+  if(!enabled('workshopQuality')||!enabled('craftWorkshops')||!p.upgrades?.best)return QUALITY;
+  return [...QUALITY,...[
+    ['Workshop Fitted',1,'Increase maximum item HP by 10% where applicable.'],
+    ['Tempered Finish',2,'Increase item Hardness by 1 where applicable.'],
+    ['Service Panels',3,'Once per day Repair this item in one minute.'],
+    ['Failsafe Assembly',4,'Once per day ignore the broken condition for one minute unless destroyed.']
+  ].slice(0,p.upgrades.best)];
+}
 function qualitySelection(p,keys) {
   if(!enabled('craftQuality')||!p.critical||p.source.type==='consumable')return [];
-  const unique=[...new Set(keys??[])], choices=unique.map(name=>QUALITY.find(q=>q[0]===name));
+  const unique=[...new Set(keys??[])], choices=unique.map(name=>qualityOptions(p).find(q=>q[0]===name));
   if(choices.some(q=>!q||q[1]>p.rank)||choices.length>(p.rank>=3?2:1))throw Error('Invalid craftsmanship properties.');
   if(p.rank===3&&choices.length===2&&choices.some(q=>q[1]>1))throw Error('Masterwork: choose two minor or one higher property.');
   if(p.rank===4&&choices.filter(q=>q[1]===4).length>1)throw Error('Only one legendary property allowed.');
@@ -236,14 +262,16 @@ export async function completeProject(actor,id,{properties=[],useCredit=false,co
     if(expectedTotal!==undefined&&expectedTotal!==total)throw Error('Price changed. Review payment again.');
     if(useCredit&&!enabled('craftSalvage'))throw Error('Crafting Credit is disabled.');
     const balance=balanceOf(actor,s);
-    const base=!coinsOnly&&useCredit&&amount===undefined?purchasePlan(actor,s,p.source,p.retail,total):null;
-    const {credit,coins,plan,required}=purchasePlan(actor,s,p.source,p.retail,total,!coinsOnly&&useCredit?(amount??base.max??Math.min(balance,total)):0,coinsOnly);
+    const base=!coinsOnly&&useCredit&&amount===undefined?purchasePlan(actor,s,p.source,projectPrice(p),total):null;
+    const {credit,coins,plan,required}=purchasePlan(actor,s,p.source,projectPrice(p),total,!coinsOnly&&useCredit?(amount??base.max??Math.min(balance,total)):0,coinsOnly);
     if(expectedPlan&&expectedPlan!==plan.key)throw Error('Credit changed. Review payment again.');
     const source=clone(p.source);
     // Use the module's actual paid cost for provenance; PF2e's ordinary sell action is not intercepted.
     source.flags??={};source.flags[MODULE_ID]??={};
     source.flags[MODULE_ID].crafted={paid:cost,retail:p.retail,quantity:p.quantity,projectId:p.id,quality:selections.map(q=>q[0])};
     // Direct item data changes are safe for applicable ordinary items; derived material statistics may override them.
+    if(selections.some(q=>q[0]==='Workshop Fitted')&&source.system.hp?.max>0){const hp=source.system.hp;hp.max=Math.ceil(hp.max*1.1);hp.value=hp.max;}
+    if(selections.some(q=>q[0]==='Tempered Finish')&&Number.isFinite(source.system.hardness))source.system.hardness+=1;
     if(selections.some(q=>q[0]==='Reinforced')&&source.system.hp?.max>0){const hp=source.system.hp;hp.max=Math.ceil(hp.max*1.2);hp.value=hp.max;}
     if(selections.some(q=>q[0]==='Hardened')&&Number.isFinite(source.system.hardness))source.system.hardness+=1;
     if(selections.some(q=>q[0]==='Lightweight')&&source.system.bulk?.value>1)source.system.bulk.value=Math.max(1,source.system.bulk.value-10);
@@ -408,14 +436,14 @@ async function reviewProject(actor,id,apply){
           apply=choice.action==='materials';
         }
         const coinsOnly=!apply;
-        const preview=purchasePlan(actor,s,p.source,p.retail,projectCost(p)+p.loss,0,coinsOnly);
+        const preview=purchasePlan(actor,s,p.source,projectPrice(p),projectCost(p)+p.loss,0,coinsOnly);
         const b=await ask('Complete '+p.name,'<p>Total: '+gp(projectCost(p)+p.loss)+'</p>'+(preview.required?'<p>'+esc(preview.plan.detail)+' · Remaining '+gp(preview.coins)+'</p>':'')+
           (apply&&enabled('craftSalvage')?'<p>Balance '+gp(balanceOf(actor,s))+'</p>'+input('amount','Maximum optional credit (cp)','number',String(preview.required?0:Math.min(balanceOf(actor,s),projectCost(p)+p.loss))):'')+
-          (p.critical&&enabled('craftQuality')?select('quality1','Property 1',[['','None'],...QUALITY.filter(q=>q[1]<=p.rank).map(q=>[q[0],q[0]])])+select('quality2','Property 2',[['','None'],...QUALITY.filter(q=>q[1]<=p.rank).map(q=>[q[0],q[0]])]):''),
+          (p.critical&&enabled('craftQuality')?select('quality1','Property 1',[['','None'],...qualityOptions(p).filter(q=>q[1]<=p.rank).map(q=>[q[0],q[0]])])+select('quality2','Property 2',[['','None'],...qualityOptions(p).filter(q=>q[1]<=p.rank).map(q=>[q[0],q[0]])]):''),
           [['pay','Pay and create item'],['cancel','Cancel']]);
         if(b?.action!=='pay')return;
         const total=projectCost(p)+p.loss, amount=Number(b.amount??0);
-        const bill=purchasePlan(actor,s,p.source,p.retail,total,amount,coinsOnly),plan=bill.plan;
+        const bill=purchasePlan(actor,s,p.source,projectPrice(p),total,amount,coinsOnly),plan=bill.plan;
         if((amount||bill.required)&&!await foundry.applications.api.DialogV2.confirm({window:{title:'Confirm payment'},content:'<p>Credit '+gp(bill.credit)+' · Coins due '+gp(bill.coins)+' · Credit left '+gp(bill.remaining)+'</p><p>'+esc(plan.detail)+'</p>',rejectClose:false}))return;
         await completeProject(actor,id,{properties:[b.quality1,b.quality2].filter(Boolean),coinsOnly,useCredit:amount>0,amount,expectedPlan:plan.key,expectedTotal:total});
 
@@ -424,7 +452,7 @@ async function postProject(actor,p){
   if(!(enabled('craftSalvage')||enabled('requireMaterials'))||p.phase!=='payment')return;
   await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),whisper:ChatMessage.getWhisperRecipients('GM').map(u=>u.id),
     flags:{[MODULE_ID]:{projectPayment:p.id}},
-    content:'<div class="pf2e chat-card"><strong>'+esc(p.name)+'</strong><p>Crafting total · '+gp(projectCost(p)+p.loss)+'</p><div class="card-buttons"></div></div>'});
+    content:'<div class="pf2e chat-card"><strong>'+esc(p.name)+'</strong><p>Crafting total · '+gp(projectCost(p)+p.loss)+'</p>'+ (projectDetails(p)?'<p>'+projectDetails(p)+'</p>':'')+'<div class="card-buttons"></div></div>'});
 }
 export function registerAdvancedCraftingHooks() {
   Hooks.on('renderChatMessageHTML',(message,root)=>{

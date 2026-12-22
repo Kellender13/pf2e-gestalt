@@ -1,9 +1,9 @@
 import {MODULE_ID} from './constants.mjs';
 import {settingActive} from './settings.mjs';
 import {registerLibWrapper} from './util.mjs';
-import {effects,TIERS} from './workshop-rules.mjs';
+import {TIERS} from './workshop-rules.mjs';
 import {WORKSHOPS} from './advanced-crafting.mjs';
-import {facilities} from './workshops.mjs';
+import {stationSummary,stationEffects,facilities} from './workshops.mjs';
 
 const slug='hbr-active-workshop';
 const enabled=()=>settingActive('activeWorkshopChecks');
@@ -20,7 +20,7 @@ function current(actor){
 }
 export function bonus(room,item){
   if(!room||!WORKSHOPS[room.tier])return 0;
-  return Math.min(3,WORKSHOPS[room.tier][0]+effects({...room,layout:room.layout??[]},item??{}).check);
+  return Math.min(3,WORKSHOPS[room.tier][0]+stationEffects({...room,layout:room.layout??[]},item??{}).check);
 }
 function modifier(room,amount){
   return new game.pf2e.Modifier({slug,label:'Workshop · '+foundry.utils.escapeHTML(room.label),modifier:amount,type:'circumstance'});
@@ -93,9 +93,63 @@ export function renderWorkshop(sheet,element){
 }
 export function registerActiveWorkshop(){
   if(!enabled())return;
+  Hooks.on('preCreateChatMessage',captureWorkshop);
+  Hooks.on('renderChatMessageHTML',(message,root)=>renderResult(message,root).catch(e=>console.warn('Workshop result skipped',e)));
   if(!registerLibWrapper('game.pf2e.Check.roll',function(wrapped,check,context,...args){
     try{applyWorkshop(check,context);}catch(err){console.warn('Workshop modifier skipped',err);}
     return wrapped(check,context,...args);
   },'WRAPPER'))return;
   for(const hook of ['renderActorSheet','renderActorSheetPF2e','renderCharacterSheetPF2e'])Hooks.on(hook,renderWorkshop);
+}
+
+// Preserve the board as it was when the check was made, including for later renders.
+function captureWorkshop(message){
+  const context=message.flags?.pf2e?.context;
+  if(!context?.options?.includes('action:craft')||context.options.includes('hbr:project'))return;
+  if(!['workshopDetails','workshopNativeTime','workshopMaterials'].some(key=>settingActive(key)))return;
+  const room=current(message.actor);
+  if(!room?.layout)return;
+  const {label,tier,layout,grades={}}=room;
+  message.updateSource({['flags.'+MODULE_ID+'.craftRoom']:{label,tier,layout,grades}});
+}
+export function workshopDays(days,tier,time){
+  return Math.ceil(days*WORKSHOPS[tier][1]*(100-time)/100);
+}
+export async function renderResult(message,root){
+  const room=message.flags?.[MODULE_ID]?.craftRoom;
+  if(!room?.layout||!WORKSHOPS[room.tier])return;
+  const details=settingActive('workshopDetails'),speed=settingActive('workshopNativeTime');
+  if(!details&&!speed)return;
+  const card=root.querySelector('[data-crafting-result][data-item-uuid]');
+  const target=card?.querySelector('.card-content')??root.querySelector('.message-content');
+  if(!target||target.dataset.workshopResult)return;
+  const item=card?await fromUuid(card.dataset.itemUuid):null;
+  if(target.dataset.workshopResult)return;
+  target.dataset.workshopResult='true';
+  const stats=stationEffects(room,item??{});
+  const lines=[];
+  const paid=card?.querySelector('button[data-action="pay-crafting-costs"]');
+  if(speed&&paid){
+    const fields=target.querySelectorAll('p');
+    const days=Array.from(fields).find(p=>p.querySelector('strong')?.textContent.trim()===game.i18n.localize('PF2E.Actions.Craft.Details.DaysForNoCost').trim());
+    const node=days?.lastChild;
+    if(node?.nodeType===3&&/^\s*\d+\s*$/.test(node.textContent)){
+      const base=Number(node.textContent),adjusted=workshopDays(base,room.tier,stats.time);
+      if(base!==adjusted){
+        node.textContent=' '+adjusted;
+        lines.push('Workshop extra days '+base+' → '+adjusted+' (before calendar tracking)');
+      }
+    }
+  }
+  if(details){
+    const [base,mult]=WORKSHOPS[room.tier];
+    lines.push(room.label+' · '+TIERS[room.tier]+' +'+base+' · Combined +'+bonus(room,item)+' circumstance (cap +3)');
+    if(speed&&paid)lines.push('Time ×'+mult+' then −'+stats.time+'% (cap 75%)');
+    lines.push(stationSummary(stats,{time:speed&&!!paid,materials:!!paid&&(settingActive('craftSalvage')||settingActive('requireMaterials'))}));
+  }
+  for(const text of lines.filter(Boolean)){
+    const p=document.createElement('p');
+    p.textContent=text;
+    target.append(p);
+  }
 }

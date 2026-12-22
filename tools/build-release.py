@@ -28,6 +28,7 @@ if args.repository:
 out = root / 'dist'
 out.mkdir(exist_ok=True)
 subprocess.run(['node', 'tools/build-materials.mjs'], cwd=root, check=True)
+subprocess.run(['node', 'tools/build-upgrades.mjs'], cwd=root, check=True)
 subprocess.run(['node', 'tools/build-handbook.mjs'], cwd=root, check=True)
 pdf = out / f'PF2E-Homebrew-Rules-v{version}.pdf'
 payload = json.dumps(manifest, indent=2) + '\n'
@@ -36,7 +37,7 @@ files = [root / n for n in ['LICENSE', 'README.md', 'UPSTREAM.md', 'CHANGELOG.md
 for directory in ['scripts', 'styles', 'lang', 'assets']:
     files.extend(f for f in (root / directory).rglob('*') if f.is_file())
 for pack in manifest.get('packs', []):
-    db = out / pack['name'] if pack['name'] in ('handbook','crafting-materials') else root / pack['path']
+    db = out / pack['name'] if pack['name'] in ('handbook','crafting-materials','workshop-upgrades') else root / pack['path']
     assert (db / 'CURRENT').is_file() and (db / (db / 'CURRENT').read_text().strip()).is_file()
     files.extend(f for f in db.iterdir() if f.is_file() and f.name not in {'LOCK','LOG','LOG.old'})
 with ZipFile(out / 'pf2e-gestalt.zip', 'w', ZIP_DEFLATED) as archive:

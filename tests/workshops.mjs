@@ -100,3 +100,62 @@ test('centered tile anchors respect scene padding and keep all stations on the f
     assert.ok(t.y-t.height/2>=100&&t.y+t.height/2<=1300);
   }
 });
+
+import {stationEffects,materialPrice,stationSummary} from '../scripts/workshops.mjs';
+import {qualityOptions} from '../scripts/advanced-crafting.mjs';
+import {renderResult} from '../scripts/active-workshop.mjs';
+test('station tiers, materials and quality switch independently and follow the parent',()=>{
+  const board={...base,layout:['forge','anvil'],grades:{forge:4}};
+  const toggles=sandbox(board);
+  toggles.add('workshopMaterials');
+  assert.equal(materialPrice(1000,stationEffects(board,items)),950);
+  toggles.add('workshopRanks');
+  const upgrades=stationEffects(board,items);
+  assert.equal(upgrades.time,35);
+  assert.equal(materialPrice(1000,upgrades),800);
+  assert.match(stationSummary(upgrades),/Legendary Smith.*Tempered Anvil/);
+  const size=qualityOptions({upgrades}).length;
+  toggles.add('workshopQuality');
+  toggles.delete('workshopMaterials');
+  assert.equal(materialPrice(1000,upgrades),1000);
+  assert.equal(qualityOptions({upgrades}).length,size+4);
+  toggles.delete('workshopBoardsEnabled');
+  assert.equal(qualityOptions({upgrades}).length,size);
+  assert.equal(stationEffects(board,items).time,20);
+});
+test('recovery respects the cap, leaves critical failure alone and needs a station',()=>{
+  const board={...base,layout:['salvage'],grades:{salvage:4}};
+  const toggles=sandbox(board);
+  const i={...items,getFlag:()=>null,level:1,quantity:1,price:{gp:1}};
+  const actor={type:'character',level:1,isOwner:true,skills:{crafting:{rank:1}},items:{get:()=>i,some:()=>false}};
+  toggles.add('workshopRecovery');
+  assert.deepEqual(salvagePreview(actor,'i',1,base.key).values,[0,55,80,100]);
+  toggles.add('workshopRanks');
+  assert.deepEqual(salvagePreview(actor,'i',1,base.key).values,[0,70,95,100]);
+  assert.deepEqual(salvagePreview(actor,'i',1).values,[0,50,75,100]);
+});
+test('native result adjusts the original days field once, independently from breakdown',async()=>{
+  const board={...base,layout:['forge','anvil']};
+  const toggles=sandbox(board);
+  const msg={flags:{'pf2e-gestalt':{craftRoom:board}}};
+  globalThis.document={createElement:()=>({})};
+  game.i18n={localize:()=> 'Days'};
+  globalThis.fromUuid=async()=>items;
+  async function render(){
+    const lines=[],node={nodeType:3,textContent:' 10'};
+    const target={dataset:{},append:p=>lines.push(p.textContent),querySelectorAll:()=>[{querySelector:()=>({textContent:'Days'}),lastChild:node}]};
+    const card={dataset:{itemUuid:'x'},querySelector:()=>target};
+    const root={querySelector:()=>card};
+    await renderResult(msg,root);
+    await renderResult(msg,root);
+    return {days:Number(node.textContent),text:lines.join(' ')};
+  }
+  toggles.add('workshopNativeTime');
+  assert.equal((await render()).days,6);
+  toggles.delete('workshopNativeTime');
+  toggles.add('workshopDetails');
+  const result=await render();
+  assert.equal(result.days,10);
+  assert.match(result.text,/Tempered Anvil/);
+  assert.doesNotMatch(result.text,/Smith’s Forge/);
+});

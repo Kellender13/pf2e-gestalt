@@ -1,4 +1,5 @@
-import {courses,isCourse,choices,choiceMenu,courseEffect,featChoices,featSource,registerApprovals,requestFeat} from './training.mjs';
+import {pickAbility,grantAbility,linkInnovation} from './borrowed-abilities.mjs';
+import {courses,isCourse,scaled,trainingList,coursePlan,choiceMenu,courseEffect,featSource,registerApprovals,requestFeat} from './training.mjs';
 import {MODULE_ID} from './constants.mjs';
 import {settingActive} from './settings.mjs';
 import {variantControls} from './sheet-controls.mjs';
@@ -43,10 +44,25 @@ export function ledger(previous,block){
   state.ready??={};
   state.history??=[];
   state.version??=0;
-  if(!block?.id||block.id!==state.block)Object.assign(state,{block:block?.id,used:0,income:0});
+  state.trainingDays??=0;
+  for(const id of ['skillTraining','featTraining']){
+    const p=state.progress[id];
+    if(p&&!p.cost&&!p.converted){
+      // v1.7 recorded periods without a location. Credit partial days in the player's favor.
+      p.done=Math.ceil(p.done/4);
+      p.converted=true;
+    }
+  }
+  if(!block?.id||block.id!==state.block)Object.assign(state,{block:block?.id,used:0,income:0,trainingDays:0});
   return state;
 }
-export function allocate(previous,block,{id,count,note='',use=false},limited=true){
+const unit=id=>scaled(id)?'days':'periods';
+export function capacity(s,block,id,limited){
+  const free=budget(block)-s.used;
+  if(scaled(id))return Math.max(0,Math.min(Math.floor(free/(block.area==='city'?4:3)),block.days-s.trainingDays-(limited?s.income:0)));
+  return id==='income'&&limited?Math.min(free,block.days-s.trainingDays-s.income):free;
+}
+export function allocate(previous,block,{id,count,note='',use=false,plan},limited=true){
   const s=ledger(previous,block),a=activity(id);
   if(!a)throw Error('Choose an activity.');
   let target=String(note).trim().slice(0,100);
@@ -58,24 +74,31 @@ export function allocate(previous,block,{id,count,note='',use=false},limited=tru
   }else{
     const total=budget(block);
     if(a.area!=='any'&&a.area!==block.area)throw Error('Activity unavailable in this location.');
-    if(!Number.isSafeInteger(count)||count<1||s.used+count>total)throw Error('Choose whole periods within the available budget.');
+    const days=scaled(id),spent=days?count*(block.area==='city'?4:3):count;
+    if(!Number.isSafeInteger(count)||count<1||s.used+spent>total)throw Error('Choose whole '+unit(id)+' within the available budget.');
+    if(days){
+      if(!plan&&!s.progress[id]?.cost)throw Error('Select a training target first.');
+      if(count>capacity(s,block,id,limited))throw Error('Not enough full days free of income or other work.');
+      s.trainingDays+=count;
+    }
     if(id==='income'){
-      if(limited&&s.income+count>block.days)throw Error('Only one paid period per day. Use the remaining time for other activities.');
+      if(limited&&s.income+count>block.days-s.trainingDays)throw Error('Only one paid period per day. Use the remaining time for other activities.');
       s.income+=count;
     }
     if(a.cost){
       if(s.ready[id])throw Error('Use the existing benefit before earning another.');
-      const project=s.progress[id]??{done:0,target};
+      const project={done:0,target,...s.progress[id],...(days&&!s.progress[id]?.cost?plan:{})};
+      const cost=project.cost??a.cost;
       target=project.target;
       if(!target)throw Error('Enter a subject, location or goal for this project.');
-      if(project.done+count>a.cost)throw Error('Only '+(a.cost-project.done)+' periods needed to finish.');
+      if(project.done+count>cost)throw Error('Only '+(cost-project.done)+' '+unit(id)+' needed to finish.');
       project.done+=count;
-      if(project.done===a.cost){
-        s.ready[id]=isCourse(id)?{target,ticket:s.version+1}:{target};
+      if(project.done===cost){
+        s.ready[id]=isCourse(id)?{target,ticket:s.version+1,...(project.cost?{key:project.key,cost}: {})}:{target};
         s.progress[id]=null;
       }else s.progress[id]=project;
     }
-    s.used+=count;
+    s.used+=spent;
   }
   s.history.push({id,count,target,use,block:block?.id,completed:!!s.ready[id]});
   s.history=s.history.slice(-60);
@@ -85,7 +108,7 @@ export function allocate(previous,block,{id,count,note='',use=false},limited=tru
 function describe(event){
   const a=activity(event.id);
   const title=(event.use?'Used ':event.completed?'Completed ':'')+a.name+(event.target?' · '+event.target:'');
-  return title+(event.count?' · '+event.count+' period(s)':'');
+  return title+(event.count?' · '+event.count+' '+unit(event.id):'');
 }
 function authorize(actor){
   if(!active()||actor?.type!=='character'||!actor.isOwner)throw Error('An owned character and Expanded Downtime are required.');
@@ -112,6 +135,11 @@ async function applyCourse(actor,request,s,event,permission){
     event.target=already.name;
     return;
   }
+  if(id==='technique'&&request.borrowed){
+    event.target=await grantAbility(actor,request.borrowed,ticket,training);
+    return;
+  }
+  if(s.ready[id].cost&&(await coursePlan(actor,id,training)).cost>s.ready[id].cost)throw Error('This reward needs more training.');
   let source;
   if(id==='featTraining'){
     if(permission!==approved||!game.user.isGM)throw Error('Request individual feat approval from the GM.');
@@ -134,7 +162,8 @@ export async function recordDowntime(actor,request,expected,permission){
   try{
     const block=schedule(),s=ledger(actor.getFlag(MODULE_ID,'downtime'),block);
     if(!expected||expected.block!==s.block||expected.version!==s.version)throw Error('Schedule or ledger changed. Review again.');
-    const next=allocate(s,block,request,limit());
+    const plan=!request.use&&scaled(request.id)&&!s.progress[request.id]?.cost?await coursePlan(actor,request.id,request.training):null;
+    const next=allocate(s,block,{...request,plan},limit());
     if(request.use&&isCourse(request.id)){
       await applyCourse(actor,request,s,next.history.at(-1),permission);
       if(actor.getFlag(MODULE_ID,'downtime')?.version!==s.version)throw Error('Ledger changed during training. Ask the GM to reconcile the grant.');
@@ -142,7 +171,7 @@ export async function recordDowntime(actor,request,expected,permission){
     await actor.setFlag(MODULE_ID,'downtime',next);
     if(actor.getFlag(MODULE_ID,'downtime')?.version!==next.version)throw Error('The downtime record could not be saved.');
     const e=next.history.at(-1),a=activity(e.id);
-    const detail=e.use&&isCourse(e.id)?'Applied to character sheet.':e.completed||e.use||!a.cost?a.reward:next.progress[e.id].done+' / '+a.cost+' periods';
+    const detail=e.use&&isCourse(e.id)?'Applied to character sheet.':e.completed||e.use||!a.cost?a.reward:next.progress[e.id].done+' / '+(next.progress[e.id].cost??a.cost)+' '+unit(e.id);
     const whisper=game.users.filter(u=>u.active&&(u.isGM||actor.testUserPermission(u,'OWNER'))).map(u=>u.id);
     try{
       await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),whisper,content:'<div class="pf2e chat-card"><strong>'+esc(describe(e))+'</strong><p>'+esc(detail)+'</p></div>'});
@@ -183,25 +212,30 @@ export async function openDowntime(actor){
     const title=block?.id?(block.area==='city'?'City':'Outside a city')+' · '+block.days+' days · '+remaining+' / '+budget(block)+' periods left':'Waiting for the GM to open a schedule';
     const available=activities.filter(a=>block?.id&&(a.area==='any'||a.area===block.area)&&!s.ready[a.id]);
     const ready=activities.filter(a=>s.ready[a.id]);
-    const rows=available.map(a=>'<option value="'+a.id+'">'+a.name+(a.cost?' · '+(s.progress[a.id]?.done??0)+'/'+a.cost:'')+'</option>').join('');
+    const rows=available.map(a=>'<option value="'+a.id+'">'+a.name+(scaled(a.id)&&!s.progress[a.id]?.cost?' · from '+a.cost+' days':a.cost?' · '+(s.progress[a.id]?.done??0)+'/'+(s.progress[a.id]?.cost??a.cost)+' '+unit(a.id):'')+'</option>').join('');
     const history=s.history.slice(-8).reverse().map(e=>'<li>'+esc(describe(e))+'</li>').join('');
     const response=await ask('Downtime · '+actor.name,'<h3>'+title+'</h3>'+
-      (block?.id?'<p>Income periods booked '+s.income+(limit()?' / '+block.days:'')+'. Resolve income separately.</p>':'')+
+      (block?.id?'<p>Full training days '+s.trainingDays+' · Income periods booked '+s.income+(limit()?' / '+(block.days-s.trainingDays):'')+'. Resolve income separately.</p>':'')+
       (remaining?'<label>Activity <select name="id">'+rows+'</select></label>':'')+
-      (remaining?'<details><summary>Activity costs and rewards</summary><ul>'+available.map(a=>'<li><strong>'+a.name+' · '+(a.cost||'variable')+'</strong> '+a.reward+'</li>').join('')+'</ul></details>':'')+
+      (remaining?'<details><summary>Activity costs and rewards</summary><ul>'+available.map(a=>'<li><strong>'+a.name+' · '+(a.cost?(scaled(a.id)?'from ':'')+a.cost+' '+unit(a.id):'variable')+'</strong> '+a.reward+'</li>').join('')+'</ul></details>':'')+
       (ready.length?'<h4>Ready benefits</h4><select name="benefit">'+ready.map(a=>'<option value="'+a.id+'">'+a.name+' · '+esc(s.ready[a.id].target)+'</option>').join('')+'</select><ul>'+ready.map(a=>'<li>'+a.name+' · '+a.reward+'</li>').join('')+'</ul>':'')+
       '<details><summary>Recent records</summary><ol>'+history+'</ol></details>',
-      [...(remaining?[['review','Review activity']]:[]),...(ready.length?[['use','Use benefit']]:[]),...(game.user.isGM?[['schedule','New schedule']]:[]),['close','Close']]);
+      [...(remaining?[['review','Review activity']]:[]),...(ready.length?[['use','Use benefit']]:[]),...(game.user.isGM?[['link','Link construct'],['schedule','New schedule']]:[]),['close','Close']]);
     if(!response||response.action==='close')return;
     try{
+      if(response.action==='link'){await linkInnovation(actor,ask);continue;}
       if(response.action==='schedule'){await newSchedule();continue;}
       const use=response.action==='use',a=activity(use?response.benefit:response.id);
       if(use&&isCourse(a.id)){
         const feat=a.id==='featTraining';
-        const list=feat?await featChoices(actor):choices(actor,a.id);
-        const pick=await ask(a.name,'<p>'+a.reward+'</p>'+choiceMenu(list)+
+        const list=await trainingList(actor,a.id,s.ready[a.id]);
+        const pick=await ask(a.name,'<p>'+a.reward+'</p>'+choiceMenu(list,s.ready[a.id].key)+
           (feat?'<p>The GM reviews the selected feat. You keep the course if declined.</p>':''),
-          [['apply',feat?'Request GM approval':'Apply to sheet'],['back','Back']]);
+          [...(a.id==='technique'?[['borrow','Borrow magic ability']]:[]),['apply',feat?'Request GM approval':'Apply to sheet'],['back','Back']]);
+        if(pick?.action==='borrow'&&a.id==='technique'){
+          const borrowed=await pickAbility(actor,ask);
+          if(borrowed)await recordDowntime(actor,{id:a.id,use:true,training:JSON.stringify(borrowed),borrowed},s);
+        }
         if(pick?.action==='apply'){
           if(feat)await requestFeat(actor,pick.training,s.ready[a.id].ticket);
           else await recordDowntime(actor,{id:a.id,use:true,training:pick.training},s);
@@ -209,14 +243,21 @@ export async function openDowntime(actor){
         continue;
       }
       const started=s.progress[a.id],target=use?s.ready[a.id].target:started?.target;
-      const max=Math.min(remaining,a.cost?a.cost-(started?.done??0):remaining,a.id==='income'&&limit()?block.days-s.income:remaining);
-      if(!use&&max<=0)throw Error('All paid days are reserved. Choose another activity.');
-      const choice=await ask(a.name,'<p>'+a.reward+'</p>'+(target?'<p>'+esc(target)+'</p>':'')+
+      let plan=started;
+      if(!use&&!started?.cost&&scaled(a.id)){
+        const selected=await ask(a.name,'<p>'+a.reward+'</p>'+choiceMenu(await trainingList(actor,a.id)),[['pick','Review cost'],['back','Back']]);
+        if(selected?.action!=='pick')continue;
+        plan=await coursePlan(actor,a.id,selected.training);
+      }
+      const cost=plan?.cost??a.cost;
+      const max=use?0:Math.min(capacity(s,block,a.id,limit()),cost?cost-(started?.done??0):remaining);
+      if(!use&&max<=0)throw Error('No eligible days remain. Choose another activity.');
+      const choice=await ask(a.name,'<p>'+a.reward+'</p>'+(plan?.cost?'<p>'+esc(plan.target)+' · '+(started?.done??0)+' / '+cost+' full days. Each day uses '+(block.area==='city'?4:3)+' periods.</p>':target?'<p>'+esc(target)+'</p>':'')+
         (use?'<p>Spend this benefit now? Apply its effect at the table.</p>':
-          '<label>Periods (up to '+max+') <input name="count" type="number" min="1" max="'+max+'" value="'+(a.cost?max:1)+'"></label>'+
-          (started?'':isCourse(a.id)?'<p>Choose the reward when you use the completed course.</p>':'<label>Subject, location or goal <input name="note" maxlength="100"></label>')),
-        [['accept',use?'Spend benefit':'Commit periods'],['back','Back']]);
-      if(choice?.action==='accept')await recordDowntime(actor,{id:a.id,count:Number(choice.count),note:isCourse(a.id)?'Course':choice.note,use},s);
+          '<label>'+unit(a.id)+' (up to '+max+') <input name="count" type="number" min="1" max="'+max+'" value="'+(a.cost?max:1)+'"></label>'+
+          (started||scaled(a.id)?'':isCourse(a.id)?'<p>Choose the reward when you use the completed course.</p>':'<label>Subject, location or goal <input name="note" maxlength="100"></label>')),
+        [['accept',use?'Spend benefit':'Commit '+unit(a.id)],['back','Back']]);
+      if(choice?.action==='accept')await recordDowntime(actor,{id:a.id,count:Number(choice.count),training:plan?.key,note:isCourse(a.id)?'Course':choice.note,use},s);
     }catch(error){ui.notifications.error(error.message);}
   }
 }

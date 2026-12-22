@@ -1,5 +1,13 @@
 # PF2E Homebrew Rules
 
+## 1.8.0 — Training days and borrowed magic
+
+Skill and feat training reserve full days. Trained, Expert, Master and Legendary cost 40, 80, 120 and 160 days per increase. Feats cost 80 days at level 1 plus 10 days per additional level. Choose the target before starting. The GM still approves each feat.
+
+A full training day uses four city periods or three outside. Existing completed courses remain usable. Unfinished legacy skill and feat training converts four periods to a day, rounded up.
+
+Temporary ability still costs 20 periods and lasts 30 days. Choose one of 14 built-in techniques or borrow one ability from matching magical gear. The GM can link a Construct Innovation to receive weapon or armor abilities. Unsupported activations are tracked manually through their source link.
+
 ## 1.7.0 — Character training
 
 Expanded Downtime adds five courses alongside existing kingdom projects. Skill training costs 40 periods per rank, language training 30 and feat training 80. Focused practice costs 12 periods and temporary abilities cost 20. Courses carry across schedules.
@@ -82,7 +90,7 @@ Formerly PF2e Gestalt. The internal module ID (`pf2e-gestalt`), installation man
 
 Dual Class, Ancestry Paragon, Skill Paragon, and item-based relic management for Pathfinder Second Edition in Foundry VTT.
 
-Version **1.7.0**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
+Version **1.8.0**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
 
 ## Requirements
 

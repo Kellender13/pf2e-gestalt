@@ -1,3 +1,4 @@
+import {registerDowntime,openDowntime,newSchedule} from './downtime.mjs';
 import {registerActiveWorkshop} from './active-workshop.mjs';
 import {registerMods} from './modifications.mjs';
 import {syncGuide,openGuide} from './handbook.mjs';
@@ -32,6 +33,7 @@ Hooks.once("setup", () => {
     fail("This release targets PF2e 8.7.0–8.7.2 on Foundry 14. Patches were not enabled.");
     return;
   }
+  registerDowntime();
   registerCreditHooks();
   registerSalvageHooks();
   if (!game.modules.get("lib-wrapper")?.active) { fail("Install and enable libWrapper."); return; }
@@ -64,7 +66,7 @@ Hooks.once("setup", () => {
 Hooks.once("ready", () => {
   if(status.ready) registerCompanionTraits();
   game.modules.get(MODULE_ID).api = {
-    openWorkshops,openGuide,openLauncher,
+    openWorkshops,openGuide,openLauncher,openDowntime,newSchedule,
     migrateCompanionTraits: () => { if(status.ready) return migrateCompanionTraits(); },
     openAdvancedCrafting: actor => { if(status.ready) return openAdvancedCrafting(actor); },
     importHomebrewCatalog: () => { if(status.ready) return importHomebrewCatalog(); },

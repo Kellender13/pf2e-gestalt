@@ -24,6 +24,10 @@ export const SETTINGS_GROUPS=[
     n('relicAspectLimit','Default Aspect Limit','Maximum aspects for new relics; individual items may override.',Number,2,{range:{min:1,max:20,step:1}}),
     n('relicGiftSchedule','Gift Unlock Schedule','Comma-separated level:tier pairs (minor, major, grand).',String,'1:minor,5:minor,9:major,13:major,17:grand')
   ]},
+  {title:'Expanded Downtime',entries:[
+    b('expandedDowntime','Expanded Downtime','Give each character four periods per city day or three outside. Open a party schedule in module tools or on a character sheet.'),
+    b('downtimeIncomeLimit','Limit Earn Income','Reserve at most one paid period per day in the downtime ledger. Payments are resolved separately.',true,'expandedDowntime')
+  ]},
   {title:'Crafting Credit',entries:[
     b('craftSalvage','Enable Crafting Credit','Show the balance on the Crafting tab. Count Crafting Materials treasure and stored credit. Selling materials removes their credit. Physical salvage counts once, while carried. GM awards foraging and found materials. Apply credit optionally on Craft cards.'),
     b('physicalCredit','Item-backed Crafting Credit','Award actual inventory materials for found goods, foraging, salvage and change. Existing stored balances can be converted from Manage credit.',true,'craftSalvage'),
@@ -84,6 +88,7 @@ export function settingActive(key) {
   return value===true && (!def?.parent||settingActive(def.parent));
 }
 export function registerSettings() {
+  game.settings.register(MODULE_ID,'downtimeSchedule',{scope:'world',config:false,type:Object,default:{}});
   game.settings.register(MODULE_ID,'workshopBoards',{scope:'world',config:false,type:Object,default:{rooms:[]}});
   game.settings.register(MODULE_ID,'salvageRecipes',{scope:'world',config:false,type:Object,default:{entries:[]}});
   for(const group of SETTINGS_GROUPS)for(const {key,name,hint,type,default:defaultValue,range} of group.entries) {

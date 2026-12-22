@@ -1,5 +1,13 @@
 # PF2E Homebrew Rules
 
+## 1.6.0 — Expanded downtime
+
+Enable Expanded Downtime and open module tools → Downtime to schedule 1–365 days for the party. Each character gets four periods per city day or three outside. Start a new schedule when the location changes. Unused periods expire. Projects and ready benefits carry over.
+
+On a character sheet, choose Downtime to allocate periods, review 16 noncash projects, or spend a completed benefit. A character may hold one benefit per activity. Declare benefits before rolling and use at most one per check. Receipts go to active owners and GMs.
+
+Limit Earn Income defaults on within this ledger. Reserve at most one paid period per day. Resolve coins, checks, kingdom effects and crafting hours separately. The ledger does not block external income tools or advance world time.
+
 ## 1.5.0 — Optional workshop rules
 
 Enable Workshop Boards & Scenes under Advanced Crafting & Invention → Workshops. Six independent switches start off. Save settings and reload.
@@ -66,7 +74,7 @@ Formerly PF2e Gestalt. The internal module ID (`pf2e-gestalt`), installation man
 
 Dual Class, Ancestry Paragon, Skill Paragon, and item-based relic management for Pathfinder Second Edition in Foundry VTT.
 
-Version **1.5.0**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
+Version **1.6.0**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
 
 ## Requirements
 
@@ -133,7 +141,7 @@ Optional GM world setting, off by default and independent of other variants. On 
 
 ### Advanced Crafting (optional)
 
-Settings are grouped into Character Progression, Companions & Equipment, Relics, Crafting Credit, Salvage, Advanced Crafting & Invention, and Integrations. All advanced crafting options appear together in the native Configure Settings form. The project ledger is required for advanced project features; standalone native critical crafting and catalog import remain separate. Individual switches control proficiency pricing, critical discount, extra work, accelerated crafting, formula benefit, familiarity, failure material loss, quality, research, field testing, refinement, reverse engineering, Inventor speed/RP/slots/genius, harvesting, workshop bonuses/time/research institute, and catalog. Research, Inventor and workshop switches act as parent toggles for their subordinate options. The six optional workstation rules default off. Existing keys and saved world values are unchanged. New project hour estimates use current rules; existing projects retain their stored time estimates, while payment discounts use the current enabled rules. Disabling a feature does not delete completed items, flags or projects.
+Settings are grouped into Character Progression, Companions & Equipment, Relics, Expanded Downtime, Crafting Credit, Salvage, Advanced Crafting & Invention, and Integrations. All advanced crafting options appear together in the native Configure Settings form. The project ledger is required for advanced project features; standalone native critical crafting and catalog import remain separate. Individual switches control proficiency pricing, critical discount, extra work, accelerated crafting, formula benefit, familiarity, failure material loss, quality, research, field testing, refinement, reverse engineering, Inventor speed/RP/slots/genius, harvesting, workshop bonuses/time/research institute, and catalog. Research, Inventor and workshop switches act as parent toggles for their subordinate options. The six optional workstation rules default off. Existing keys and saved world values are unchanged. New project hour estimates use current rules; existing projects retain their stored time estimates, while payment discounts use the current enabled rules. Disabling a feature does not delete completed items, flags or projects.
 
 
 Enable **Advanced Crafting** and the desired subordinate switches in Configure Settings → Module Settings. The character sheet's **Advanced Crafting** button opens a persistent project ledger. GMs create/advance projects; owners can view them. Existing native Craft, free/daily crafting, repair, and formulas remain available. The legacy 50%-of-retail native card option is suppressed while Advanced Crafting is enabled. Use the project ledger for discounted crafting, not the native Craft button.

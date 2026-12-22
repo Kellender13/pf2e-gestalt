@@ -137,7 +137,21 @@ export function chapters(manifest,notes,buildings,materials){
     'The dropdown shows the general circumstance bonus. A plain Crafting skill roll uses that amount. Craft a known formula on the sheet to include matching stations automatically. PF2e handles stacking and shows the modifier under the workshop name in the roll breakdown.',
     table(['Specialized workshop','Bonus','Reason'],[['Plain Crafting check','+1','Tier only'],['Sword with Tempered Anvil','+2','Tier and anvil'],['Sword with anvil and Weaponsmith’s Bench','+3','Both stations match'],['Book with those stations','+1','Neither station matches']],[.47,.14,.39]),
     'Players can choose standalone workshops. Kingmaker settlement detection remains GM-only. A missing workshop gives no bonus. Reopen the sheet to refresh the list after board changes.',
-    tip('The combined bonus caps at +3. Project checks use their approved workshop. Repair and Salvage have separate rules. This selector does not reduce standard crafting time or spend Crafting Credit.'));
+    tip('The combined bonus caps at +3. Project checks use their approved workshop. Repair and Salvage have separate rules. Enable Standard crafting time integration to adjust extra downtime days. Credit spending remains optional.'));
+  chapter('station-options','Workshops','Choose workstation rules','blades',
+    'Under Advanced Crafting & Invention → Workshops, enable Workshop Boards & Scenes. The six options below start off. Save and reload. Choose an Active Workshop for native Craft cards or approve a named board with Workshop Benefits for advanced projects.',
+    h('Upgrade tiers'),
+    'Select an occupied lot, choose its station tier and click Set station tier. Moving keeps the tier. Removing resets it. Without this switch all stations use Basic effects. The GM manages upgrade prices.',
+    table(['Station','Materials','Recovery','Extra speed','Quality unlock'],[
+      ['Basic','5%','+5 points','0 points','Workshop Fitted'],
+      ['Expert','10%','+10 points','5 points','Tempered Finish'],
+      ['Master','15%','+15 points','10 points','Service Panels'],
+      ['Legendary','20%','+20 points','15 points','Failsafe Assembly']],[.17,.16,.17,.18,.32]),
+    'Material efficiency uses the best matching production station once. It reduces material or credit checkout and the advanced project price. Native coin buttons and loss charges keep their normal prices.',
+    'Salvage efficiency requires a Reclamation Station. Critical failure stays unchanged. Other results cap at 100%.',
+    'Quality improvements adds options on critical equipment projects with Equipment Quality enabled. Both station and crafter rank must qualify. Fitted adds 10% HP and Tempered adds 1 Hardness where applicable. Track Service Panels and Failsafe manually using their item descriptions.',
+    'Workshop bonus breakdown lists station contributions on Craft cards. Standard crafting time integration multiplies extra days by the facility factor and then the station reduction, rounding up to whole days. Log calendar time separately.',
+    tip('An Advanced workshop with a forge beside an anvil turns 10 extra days into 6. The facility gives a 0.75 multiplier and the forge saves 20%.'));
   chapter('scenes','Workshops','Place stations and sync a scene','core',
     'Use Create scene on the board at any time. For an older map with the floor shifted into a corner, choose Sync scene to recenter the floor and stations. A 1600 × 1200 workshop map opens through View scene. This lets the GM inspect it before choosing to activate it for players.',
     h('Try this six-lot Advanced layout'),

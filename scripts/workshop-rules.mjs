@@ -17,7 +17,7 @@ const rows=[
   ['wood','Woodworker’s Bench',1,60,'Clamps hold the grain straight while the wood cures. Wooden items, bows and staves gain +1 to fabrication and take 15% less fabrication time.'],
   ['leather','Leatherworking Frame',1,50,'A tension frame supports long seams. Leather, hides and backpacks gain +1 to fabrication and take 15% less fabrication time.'],
   ['tools','Organized Tool Rack',1,30,'Labeled hooks keep tools at hand. Save 10% of fabrication time when next to any applicable production station.'],
-  ['salvage','Reclamation Station',2,175,'Sorting trays protect reusable parts. Gain +1 to Salvage checks here, or +2 next to the Organized Tool Rack. Recovery rates stay unchanged.'],
+  ['salvage','Reclamation Station',2,175,'Sorting trays protect reusable parts. Gain +1 to Salvage checks here, or +2 next to the Organized Tool Rack. Optional Salvage efficiency increases recovery by 5 to 20 percentage points.'],
   ['library','Research Library',2,250,'Indexed notebooks reveal earlier experiments. Gain +1 to research and refinement checks and reduce research and refinement time by 20%.'],
   ['core','Arcane Power Core',4,1500,'A crystal drives the workshop. Gain +1 to fabrication checks and save 10% of fabrication time. Beside the Research Library it also reduces invention RP by one, minimum one.']
 ];
@@ -36,7 +36,9 @@ export function install(room,index,id){
   layout[index]=id||null;
   return {...room,layout};
 }
-export function effects(room,item={}){
+export const GRADES=['Basic','Expert','Master','Legendary'];
+export function effects(room,item={},ranked=false){
+  const rank=id=>ranked&&[1,2,3,4].includes(room.grades?.[id])?room.grades[id]:1;
   const cols=COLS[room.tier], cells=room.layout.slice(0,SLOTS[room.tier]);
   const has=id=>cells.includes(id)&&upgrade(id)?.tier<=room.tier;
   function near(a,b){
@@ -59,9 +61,12 @@ export function effects(room,item={}){
     ['leather',type==='backpack'||/\b(leather|hide)\b/.test(words),1,15]
   ];
   const matched=rules.filter(([id,match])=>has(id)&&match);
+  const production=matched.map(([id])=>id);
   if(matched.some(([id])=>near('tools',id)))matched.push(['tools',true,0,10]);
   if(has('core'))matched.push(['core',true,1,10]);
-  return {names:matched.map(([id])=>upgrade(id).name),check:matched.reduce((n,r)=>n+r[2],0),
-    time:Math.min(75,matched.reduce((n,r)=>n+r[3],0)),research:has('library')?1:0,
+  const parts=matched.map(([id,,check,time])=>({id,name:upgrade(id).name,rank:rank(id),check,time:time+5*(rank(id)-1)}));
+  const best=Math.max(0,...production.map(rank));
+  return {parts,best,efficiency:best*5,recovery:has('salvage')?5*rank('salvage'):0,names:matched.map(([id])=>upgrade(id).name),check:matched.reduce((n,r)=>n+r[2],0),
+    time:Math.min(75,parts.reduce((n,r)=>n+r.time,0)),researchTime:has('library')?20+5*(rank('library')-1):0,research:has('library')?1:0,
     rp:near('library','core')?1:0,salvage:has('salvage')?(near('salvage','tools')?2:1):0};
 }

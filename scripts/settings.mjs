@@ -57,6 +57,12 @@ export const SETTINGS_GROUPS=[
     b('craftInventorGenius','Inventor: Genius Inventor','At level 19, upgrade a successful research/refinement check once per world day.',true,'craftInventor'),
     b('craftHarvesting','Creature & Construct Harvesting','Let GMs award harvested material credit.',true,'advancedCrafting'),
     b('workshopBoardsEnabled','Workshop Boards & Scenes','GM controls in the Actors directory. Install upgrades and create scenes independently of Kingmaker. Enable Workshop Benefits for crafting projects.'),
+    b('workshopMaterials','Material efficiency','Matching production stations reduce recipe cost on material payments and advanced projects.',false,'workshopBoardsEnabled'),
+    b('workshopRanks','Upgrade tiers','Assign Basic, Expert, Master or Legendary to each installed station on its board.',false,'workshopBoardsEnabled'),
+    b('workshopQuality','Quality improvements','Unlock extra properties on critical advanced projects with a matching station and Craftsmanship enabled.',false,'workshopBoardsEnabled'),
+    b('workshopRecovery','Salvage efficiency','Reclamation Stations improve recovery up to 100%. Critical failure remains unchanged.',false,'workshopBoardsEnabled'),
+    b('workshopDetails','Workshop bonus breakdown','List contributing stations and their effects on crafting cards.',false,'workshopBoardsEnabled'),
+    b('workshopNativeTime','Standard crafting time integration','Apply tier and station time savings to extra days on native Craft results.',false,'workshopBoardsEnabled'),
     b('activeWorkshopChecks','Active Workshop on Crafting Tab','Allow character owners to select a workshop for standard Crafting checks. Independent of the project ledger.',true,'workshopBoardsEnabled'),
     b('craftWorkshops','Workshop Benefits','Enable selected facility modifiers.',false,'advancedCrafting'),
     b('craftCityWorkshops','Kingmaker City Workshops','Optional. Lists completed City Workshops on settlement blocks when Kingdom Building, Camping & Weather is active. Standalone workshops remain available.',false,'craftWorkshops'),
@@ -112,7 +118,7 @@ export function groupSettingsUI(html) {
     heading.textContent=group.title;
     first.before(heading);
     if(group.title==='Advanced Crafting & Invention') {
-      const subgroups={"craftProficiencyPricing":"Costs & Discounts","craftAccelerated":"Crafting Time & Risk","craftQuality":"Quality & Research","craftInventor":"Inventor Class Benefits","craftWorkshops":"Workshops","craftCatalog":"Homebrew Catalog"};
+      const subgroups={"craftProficiencyPricing":"Costs & Discounts","craftAccelerated":"Crafting Time & Risk","craftQuality":"Quality & Research","craftInventor":"Inventor Class Benefits","workshopBoardsEnabled":"Workshops","craftCatalog":"Homebrew Catalog"};
       for(const [key,label] of Object.entries(subgroups)) {
         const row=root.querySelector('[name="'+MODULE_ID+'.'+key+'"]')?.closest('.form-group');
         if(!row)continue;

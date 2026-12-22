@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import {TIERS,UPGRADES} from '../scripts/workshop-rules.mjs';
 const id=s=>createHash('sha256').update('upgrade:'+s).digest('hex').slice(0,16);
 const source=mkdtempSync(join(tmpdir(),'upgrade-')),check=mkdtempSync(join(tmpdir(),'verify-'));
-const dest='packs/workshop-upgrades';
+const dest='dist/workshop-upgrades';
 const docs=new Map();
 function add(doc,collection){
   doc._key='!'+collection+'!'+doc._id;

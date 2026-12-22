@@ -1,6 +1,6 @@
 import {tradeIndex,useTrade,tradePack} from './trade-materials.mjs';
 import {catalog as materials,composition,canonical,portions,requirement,describeParts,sources,grantStock} from './materials.mjs';
-import {facilities} from './workshops.mjs';
+import {stationEffects,facilities} from './workshops.mjs';
 import {effects} from './workshop-rules.mjs';
 import { materialUnit, paymentLocks as locks, receipt, balanceOf } from './credit.mjs';
 import { MODULE_ID } from './constants.mjs';
@@ -197,12 +197,17 @@ export function salvagePreview(actor,itemId,quantity,location="") {
     const cp=priceCP(item,q), crafted=item.getFlag(MODULE_ID,'crafted');
     const paid=crafted?Math.floor(crafted.paid*q/crafted.quantity):null;
     if(paid!==null&&(!Number.isSafeInteger(paid)||paid<0))throw Error('Invalid recorded crafting cost.');
-    const {material,secondary,rates,mix}=recipeFor(item);
+    const {material,secondary,rates:baseRates,mix}=recipeFor(item);
+    let rates=baseRates;
     validateRates(rates);
     const basis=Math.min(cp,paid??cp);
     if(!Number.isSafeInteger(basis)||basis>Number.MAX_SAFE_INTEGER/100)throw Error('Invalid salvage price.');
     const room=location?salvageStations().find(r=>r.key===location):null;
     const bonus=room?.layout?effects(room).salvage:0;
+    if(bonus&&enabled('workshopRecovery')){
+      const extra=stationEffects(room).recovery;
+      rates=baseRates.map((rate,i)=>i?Math.min(100,rate+extra):rate);
+    }
     if(location&&!bonus)throw Error('Reclamation Station unavailable.');
     const physical=enabled('inventorySalvage')||enabled('physicalCredit');
     return {physical,...(mix?{mix}:{}),location,bonus,asCredit:!physical&&enabled("craftSalvage"),itemId,name:item.name,stock,q,dc:DC[level],material,secondary,rates,values:rates.map(n=>Math.floor(basis*n/100))};
@@ -219,7 +224,7 @@ export async function salvage(actor,itemId,quantity,preview) {
     }
     verify();
     const item=actor.items.get(itemId);
-    const outcome=await roll(actor,quote.dc,'Salvage: '+quote.q+' × '+quote.name,quote.bonus);
+    const outcome=await roll(actor,quote.dc,'Salvage: '+quote.q+' × '+quote.name+(enabled('workshopDetails')&&quote.bonus?' · Reclamation Station'+(quote.bonus===2?' + Organized Tool Rack':'')+' · '+quote.rates.join('/')+'% recovery':''),quote.bonus);
     if(outcome===null)return;
     verify();
     const value=quote.values[outcome], left=quote.stock-quote.q;
@@ -307,7 +312,7 @@ function resultTable(p){
   return '<table>'+outcomes.map((label,i)=>{
     const cp=p.values[i];
     const details=p.physical?describeParts(portions(p,cp)):p.asCredit?'Credit':describeParts(split(p,cp));
-    return '<tr><td>'+label+'</td><td>'+cp+' cp · '+esc(details)+'</td></tr>';
+    return '<tr><td>'+label+(p.rates?' ('+p.rates[i]+'%)':'')+'</td><td>'+cp+' cp · '+esc(details)+'</td></tr>';
   }).join('')+'</table>';
 }
 async function chooseSalvage(actor,itemId){

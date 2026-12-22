@@ -1,3 +1,4 @@
+import {materialPrice,stationEffects} from './workshops.mjs';
 import {tradeKind,unitCP} from './trade-materials.mjs';
 import {recipeFor} from './salvage.mjs';
 import {GENERIC,catalog,portions,requirement,describeParts,sources,grantStock} from './materials.mjs';
@@ -195,15 +196,16 @@ async function openBalance(actor){
   });
   if(data)await awardCredit(actor,Math.round(Number(data.value)*100),data.source,data.material);
 }
-function craftPrice(actor,item,qty,half){
+function craftPrice(actor,item,qty,half,room){
   const price=actor.inventory.coins.constructor.fromPrice(item.price,qty);
-  return (half?price.scale(0.5):price).copperValue;
+  const value=(half?price.scale(0.5):price).copperValue;
+  return room?.layout&&enabled('activeWorkshopChecks')?materialPrice(value,stationEffects(room,item)):value;
 }
-export async function payCard(actor,item,qty,half,total,amount,expected){
+export async function payCard(actor,item,qty,half,total,amount,expected,room){
   return exclusive(actor,async s=>{
-    if((enabled('requireMaterials')&&total<1)||!Number.isSafeInteger(qty)||qty<1||(!amount&&!enabled('requireMaterials'))||craftPrice(actor,item,qty,half)!==total)throw Error('Reopen the card to check the price.');
+    if((enabled('requireMaterials')&&total<1)||!Number.isSafeInteger(qty)||qty<1||(!amount&&!enabled('requireMaterials'))||craftPrice(actor,item,qty,half,room)!==total)throw Error('Reopen the card to check the price.');
     if(materialUnit(item))throw Error('Crafting currency cannot be manufactured.');
-    const bill=purchasePlan(actor,s,item,craftPrice(actor,item,qty,false),total,amount);
+    const bill=purchasePlan(actor,s,item,craftPrice(actor,item,qty,false,room),total,amount);
     const plan=bill.plan;
     if(expected&&expected!==plan.key)throw Error('Credit changed. Review payment again.');
     const source=item.toObject();
@@ -311,14 +313,14 @@ function lossButtons(actor,card,messageId){
   refresh();
   native.replaceWith(...buttons);
 }
-async function checkout(actor,card,half){
+async function checkout(actor,card,half,room){
   const item=await fromUuid(card.dataset.itemUuid);
   const qty=Number(card.dataset.craftingQuantity||1);
   if(!item?.isOfType?.('physical')||!Number.isSafeInteger(qty)||qty<1||item.isCurrency)throw Error('Invalid crafting target.');
   if(['wand','scroll'].includes(item.system.category)&&!item.system.spell)throw Error('Use the coin button for items requiring spell selection.');
-  const total=craftPrice(actor,item,qty,half), balance=balanceOf(actor);
+  const total=craftPrice(actor,item,qty,half,room), balance=balanceOf(actor);
   if(enabled('requireMaterials')){
-    const retail=craftPrice(actor,item,qty,false),start=purchasePlan(actor,read(actor),item,retail,total);
+    const retail=craftPrice(actor,item,qty,false,room),start=purchasePlan(actor,read(actor),item,retail,total);
     const amount=await foundry.applications.api.DialogV2.wait({window:{title:'Craft '+item.name},rejectClose:false,
       content:'<p>'+escapeHtml(start.plan.detail)+'</p><p>Price '+gp(total)+' · Materials '+gp(start.required)+' · Remaining '+gp(start.coins)+'</p>'+
         (start.max?'<label>Optional credit (cp, up to '+start.max+')<input type="number" name="amount" value="0" min="0" max="'+start.max+'"></label>':''),
@@ -327,7 +329,7 @@ async function checkout(actor,card,half){
     const bill=purchasePlan(actor,read(actor),item,retail,total,amount);
     if(await foundry.applications.api.DialogV2.confirm({window:{title:'Confirm crafting payment'},rejectClose:false,
       content:'<p>'+escapeHtml(bill.plan.detail)+'</p><p>Materials '+gp(bill.required)+' · Credit '+gp(amount)+' · Coins '+gp(bill.coins)+'</p>'}))
-      await payCard(actor,item,qty,half,total,amount,bill.plan.key);
+      await payCard(actor,item,qty,half,total,amount,bill.plan.key,room);
     return;
   }
   const max=Math.min(total,balance);
@@ -336,9 +338,9 @@ async function checkout(actor,card,half){
     content:'<p>'+qty+' × '+escapeHtml(item.name)+' · '+gp(total)+'</p><p>Available '+gp(balance)+'</p><label>Maximum recipe credit (gp)<input type="number" name="credit" min="0.01" step="0.01" max="'+max/100+'" value="'+max/100+'"></label>',
     buttons:[{action:'cancel',label:'Cancel',callback:()=>null},{action:'review',label:'Review payment',callback:(_,b)=>Math.round(Number(b.form.elements.credit.value)*100)}]});
   if(!result)return;
-  const bill=purchasePlan(actor,read(actor),item,craftPrice(actor,item,qty,false),total,result),plan=bill.plan;
+  const bill=purchasePlan(actor,read(actor),item,craftPrice(actor,item,qty,false,room),total,result),plan=bill.plan;
   if(await foundry.applications.api.DialogV2.confirm({window:{title:'Confirm crafting payment'},content:'<p>Credit '+gp(bill.credit)+' · Coins due '+gp(bill.coins)+' · Credit left '+gp(bill.remaining)+'</p><p>'+escapeHtml(plan.detail)+'</p>',rejectClose:false}))
-    await payCard(actor,item,qty,half,total,result,plan.key);
+    await payCard(actor,item,qty,half,total,result,plan.key,room);
 }
 const report=e=>ui.notifications.error(e.message);
 export function mountCraftingCredit(actor,root){
@@ -392,7 +394,7 @@ export function registerCreditHooks(){
           if(button.disabled)return;
           const buttons=[...card.querySelectorAll('button:not(:disabled)')];
           buttons.forEach(b=>b.disabled=true);
-          try{await checkout(actor,card,half);}catch(e){report(e);}
+          try{await checkout(actor,card,half,message.flags?.[MODULE_ID]?.craftRoom);}catch(e){report(e);}
           finally{buttons.forEach(b=>b.disabled=false);}
         };
         if(enabled('requireMaterials')){

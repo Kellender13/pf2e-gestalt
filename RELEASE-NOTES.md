@@ -1,5 +1,7 @@
-# PF2E Homebrew Rules 1.4.3
+# PF2E Homebrew Rules 1.5.0
 
-Choose Pay loss with credit on a Craft card with a material charge. Matching materials, generic stock and stored credit cover the loss first. Review any remaining coins before confirming, or choose coins alone. Ordinary failures remain free when no charge applies.
+Enable Workshop Boards & Scenes under Advanced Crafting & Invention → Workshops. Six independent switches start off. Save settings and reload.
 
-In Advanced Crafting, the GM can select a project and use Pay loss with credit, or choose credit when cancelling. Settled losses are removed from the final bill.
+Upgrade tiers lets the GM select an occupied lot and set Basic, Expert, Master or Legendary. Material efficiency saves 5%, 10%, 15% or 20% at the best matching production station on material checkout and advanced projects. Salvage efficiency adds the same number of percentage points at a Reclamation Station, capped at 100% with critical failures unchanged.
+
+Quality improvements unlocks extra properties on critical advanced equipment projects. Workshop bonus breakdown lists contributing stations. Standard crafting time integration adjusts extra days on native Craft results. The handbook includes the tier table and a worked example.

@@ -1,7 +1,7 @@
-# PF2E Homebrew Rules 1.6.0
+# PF2E Homebrew Rules 1.7.0
 
-Enable Expanded Downtime and open module tools → Downtime to schedule 1–365 days for the party. Each character gets four periods per city day or three outside. Start a new schedule when the location changes. Unused periods expire. Projects and ready benefits carry over.
+Expanded Downtime adds five courses alongside existing kingdom projects. Skill training costs 40 periods per rank, language training 30 and feat training 80. Focused practice costs 12 periods and temporary abilities cost 20. Courses carry across schedules.
 
-On a character sheet, choose Downtime to allocate periods, review 16 noncash projects, or spend a completed benefit. A character may hold one benefit per activity. Declare benefits before rolling and use at most one per check. Receipts go to active owners and GMs.
+Choose Downtime → Ready benefits → Use benefit. Pick a reward to apply it to your sheet. Every bonus feat requires its own GM popup. The active GM can inspect prerequisites or review later from the whispered chat card. Declining keeps the course available.
 
-Limit Earn Income defaults on within this ledger. Reserve at most one paid period per day. Resolve coins, checks, kingdom effects and crafting hours separately. The ledger does not block external income tools or advance world time.
+Focused practice grants a +1 circumstance bonus to a selected check type. Temporary abilities include movement, senses and energy resistance. Each lasts 30 days of Foundry world time from redemption. Advance the world clock separately.

@@ -1,3 +1,4 @@
+import {isCourse} from '../scripts/training.mjs';
 import {activities} from '../scripts/downtime.mjs';
 import {SETTINGS_GROUPS} from '../scripts/settings.mjs';
 import {UPGRADES,TIERS,SLOTS} from '../scripts/workshop-rules.mjs';
@@ -79,9 +80,18 @@ export function chapters(manifest,notes,buildings,materials){
   for(const [area,label,art] of [['city','City projects','scribe'],['field','Beyond the city','wood'],['any','Activities in either location','tools']]){
     chapter('downtime-'+area,'Expanded downtime',label,art,
       'A number is the total periods needed. Variable activities reserve time for rules you resolve separately.',
-      table(['Activity','Periods','Result'],activities.filter(a=>a.area===area).map(a=>[a.name,String(a.cost||'Variable'),a.reward]),[.25,.14,.61]),
+      table(['Activity','Periods','Result'],activities.filter(a=>a.area===area&&!isCourse(a.id)).map(a=>[a.name,String(a.cost||'Variable'),a.reward]),[.25,.14,.61]),
       tip('Record the subject when you begin. The same subject stays with the project until completion. Story and kingdom effects require GM adjudication.'));
   }
+  chapter('training','Expanded downtime','Train your character','library',
+    'Choose a course in Downtime. Spend whole periods over one or more schedules. Under Ready benefits, select the course and click Use benefit to pick the reward. The target is chosen at redemption. You may hold one completed course of each type.',
+    table(['Course','Periods','Sheet benefit'],activities.filter(a=>isCourse(a.id)).map(a=>[a.name,String(a.cost),a.reward]),[.25,.14,.61]),
+    h('Approve a specific feat'),
+    'Select a feat from the PF2e Feats compendium and click Request GM approval. The active GM gets a popup showing the character, feat, level, rarity and prerequisites. Inspect feat opens its sheet. Use Review feat request in the whispered chat card to return later. The GM checks access and prerequisites.',
+    'Approval adds that exact bonus feat. A declined request leaves the course ready for a new selection. If the GM is offline, review the whispered card after logging in.',
+    h('Durations and stacking'),
+    'Skills and languages use permanent effects. Removing them removes the training. Focused practice and Temporary ability each allow one active effect for 30 days of Foundry world time from redemption. Choose Climb or Swim Speed 10 feet, low-light vision, or resistance 3 to cold, fire or electricity.',
+    tip('Opening or ending a downtime schedule does not advance world time. Advance the Foundry calendar for a 30-day kingdom turn. PF2e handles circumstance bonus stacking.'));
   chapter('projects','Crafting','From formula to finished item','anvil',
     'The GM manages projects on the character’s Advanced Crafting sheet. Owners can inspect progress. Use one GM editor per transaction.',
     h('1   Approve the project'),

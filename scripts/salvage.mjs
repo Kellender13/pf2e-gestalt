@@ -14,12 +14,14 @@ const clone=value=>JSON.parse(JSON.stringify(value));
 
 const physicalTypes=['book','ammo','ammunition','armor','weapon','equipment','consumable','shield','treasure','backpack'];
 const rankOf=a=>Number(a.skills?.crafting?.rank??a.system?.skills?.crafting?.rank??0);
+export const trainedCrafter=actor=>[1,2,3,4].includes(rankOf(actor));
 const input=(name,label,type='text',value='')=>'<label>'+esc(label)+' <input name="'+name+'" type="'+type+'" value="'+esc(value)+'"></label>';
 const checkbox=(name,label)=>'<label><input type="checkbox" name="'+name+'"> '+esc(label)+'</label>';
 const getState=a=>clone(a.getFlag(MODULE_ID,'salvageLedger')??{credit:0,materials:[]});
 const save=(a,s)=>a.setFlag(MODULE_ID,'salvageLedger',s);
 function owner(actor){
   if(!enabled('salvageEnabled')||!actor?.isOwner||actor.type!=='character')throw Error('Enable Salvage and use a character you own.');
+  if(!trainedCrafter(actor))throw Error('Salvage requires at least Trained proficiency in Crafting.');
 }
 function requireGM(actor) {
   if(!enabled('salvageEnabled')||!game.user.isGM||!actor?.isOwner||actor.type!=='character')throw Error('Salvage requires an enabled world setting and an authorized GM.');
@@ -59,7 +61,7 @@ const outcomes=['Critical failure','Failure','Success','Critical success'];
 const recipes=()=>game.settings.get(MODULE_ID,'salvageRecipes').entries;
 const packId='pf2e.equipment-srd';
 const eligible=i=>physicalTypes.includes(i.type)&&!i.isCurrency&&!materialUnit(i)&&!i.system?.temporary&&i.system?.stackGroup!=='coins';
-const keyFor=i=>i._stats?.compendiumSource||i.sourceId||(i.uuid?.startsWith('Compendium.')&&i.uuid)||i.type+':'+(i.slug||i.system?.slug||i.name.toLowerCase());
+const keyFor=i=>i._stats?.compendiumSource||i.sourceId||(i.uuid?.startsWith('Compendium.')&&i.uuid)||i.type+':'+(i.slug||i.system?.slug||(i.name??'').toLowerCase());
 
 // Homebrew proportions split a single payout. Each pair is primary, secondary.
 function components(item){
@@ -100,7 +102,7 @@ export function recipeFor(item,key=keyFor(item),overrides=null){
   if(custom)return custom;
   const [material,secondary]=components(item);
   const r={key,name:item.name,material,secondary,rates:[0,50,75,100]};
-  if(enabled('inventorySalvage')||enabled('requireMaterials')||enabled('physicalCredit'))r.mix=composition(item,r);
+  if(enabled('inventorySalvage')||enabled('requireMaterials')||enabled('craftSalvage'))r.mix=composition(item,r);
   return r;
 }
 export async function standardCatalog(list=recipes()){
@@ -417,11 +419,14 @@ export function registerSalvageHooks(){
   for(const hook of ['renderActorSheet','renderActorSheetPF2e','renderCharacterSheetPF2e'])Hooks.on(hook,(sheet,element)=>{
     const actor=sheet.actor??sheet.document,root=element instanceof HTMLElement?element:element?.[0];
     if(!root||actor?.type!=='character'||!actor.isOwner)return;
-    const can=enabled('salvageEnabled');
-    if(!can&&!enabled('requireMaterials')&&!enabled('krisTradeGoods'))return;
+    const can=enabled('salvageEnabled')&&trainedCrafter(actor);
+    if(!can)root.querySelector('.gestalt-salvage')?.remove();
+    if(!enabled('salvageEnabled')&&!enabled('requireMaterials')&&!enabled('krisTradeGoods'))return;
     const pane=root.querySelector('.crafting-pane,.tab[data-tab="crafting"],section[data-tab="crafting"]');
+    const old=pane?.querySelector('.hbr-salvage');
+    if(old&&old.dataset.trained!==String(can))old.remove();
     if(pane&&!pane.querySelector('.hbr-salvage')){
-      const panel=document.createElement('div');panel.className='hbr-credit-panel hbr-salvage';
+      const panel=document.createElement('div');panel.className='hbr-credit-panel hbr-salvage';panel.dataset.trained=String(can);
       if(can)button(panel,'Salvage',()=>chooseSalvage(actor));
       button(panel,'Material recipes',()=>browse(actor));pane.prepend(panel);
     }
@@ -433,7 +438,7 @@ export function registerSalvageHooks(){
     if(menus.has(root))return;
     menus.add(root);
     root.addEventListener('contextmenu',e=>{
-      if(e.shiftKey||e.target.closest('input,textarea,button,[data-subitem-id]'))return;
+      if(!trainedCrafter(actor)||!enabled('salvageEnabled')||e.shiftKey||e.target.closest('input,textarea,button,[data-subitem-id]'))return;
       const row=e.target.closest('ul[data-item-list] li[data-item-id]');
       const item=row&&actor.items.get(row.dataset.itemId);
       if(!item||!eligible(item)||(!game.user.isGM&&item.isIdentified===false))return;

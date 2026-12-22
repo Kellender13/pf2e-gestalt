@@ -134,6 +134,7 @@ export async function sources(lines,preferTrade=false){
       if(!amount||!qty)continue;
       const data=doc.toObject();delete data._id;delete data.folder;
       data.system.quantity=qty;
+      if(line.containerId)data.system.containerId=line.containerId;
       data.flags[MODULE_ID].materialName=name;
       if(amount!==unit){
         data.name=name+' (partial · '+amount+' cp)';

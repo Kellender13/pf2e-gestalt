@@ -50,14 +50,18 @@ export function planCredit(actor,ledger,amount){
   const detail=rows.length?'Consume '+rows.map(r=>r.take+' × '+r.item.name).join(', ')+'. Change: '+gp(remainder)+(returns.length?' in generic stock':''):'';
   return {rows,change,returns,detail,key:JSON.stringify([ledger.credit,...rows.map(r=>[r.item.id,r.qty,r.unit,r.take])])};
 }
-export function purchasePlan(actor,ledger,item,retail,total,amount=0){
-  if(!enabled('requireMaterials')){
-    const bill=creditSplit(total,balanceOf(actor,ledger),amount);
-    return {...bill,plan:planCredit(actor,ledger,amount),required:0};
+export function purchasePlan(actor,ledger,item,retail,total,amount=0,coinsOnly=false){
+  const strict=enabled('requireMaterials');
+  if(coinsOnly||(!strict&&!amount)){
+    const bill=creditSplit(total,ledger.credit,0);
+    return {...bill,plan:{rows:[],change:ledger.credit,detail:'Coins only',key:'coins:'+total},required:0};
   }
   if(amount&&!enabled('craftSalvage'))throw Error('Crafting Credit is disabled.');
-  const required=requirement(retail,total);
-  const needs=portions(recipeFor(item),required),available=stock(actor),rows=[],returns=[],missing=[];
+  const required=strict?requirement(retail,total):0;
+  const available=stock(actor),rows=[],returns=[],missing=[];
+  const initial=balanceOf(actor,ledger);
+  if(!strict)creditSplit(total,initial,amount);
+  const needs=portions(recipeFor(item),strict?required:amount);
   function reserve(row,take){
     const existing=rows.find(r=>r.item.id===row.item.id);
     if(existing)existing.take+=take;
@@ -74,7 +78,7 @@ export function purchasePlan(actor,ledger,item,retail,total,amount=0){
       const take=Math.min(row.qty,Math.ceil(due/row.unit));
       reserve(row,take);
       due-=take*row.unit;
-      if(due<0){returns.push({name:need.name,cp:-due});due=0;}
+      if(due<0){returns.push({name:need.name,cp:-due,containerId:row.item.system?.containerId??null});due=0;}
     }
     if(due)missing.push({...need,cp:due});
   }
@@ -87,6 +91,21 @@ export function purchasePlan(actor,ledger,item,retail,total,amount=0){
     }
   }
   for(let i=missing.length-1;i>=0;i--)if(!missing[i].cp)missing.splice(i,1);
+  if(!strict){
+    // Optional credit is a ceiling. Let coins cover missing shares, never unrelated stock.
+    const shortage=missing.reduce((sum,r)=>sum+r.cp,0);
+    const stored=Math.min(ledger.credit,shortage);
+    const spent=amount-shortage+stored;
+    if(!spent)throw Error('No matching materials or generic credit. Pay with coins or bring '+describeParts(needs)+'.');
+    const bill=creditSplit(total,initial,spent);
+    const change=ledger.credit-stored+(enabled('physicalCredit')?0:returns.reduce((sum,r)=>sum+r.cp,0));
+    if(!enabled('physicalCredit'))returns.length=0;
+    const detail=['Recipe: '+describeParts(needs),rows.length?'Consume '+rows.map(r=>r.take+' × '+r.item.name).join(', '):'',
+      stored?'Stored credit '+gp(stored):'',returns.length?'Return '+describeParts(returns):'',
+      spent<amount?'Missing shares paid in coins: '+gp(amount-spent):''].filter(Boolean).join('. ');
+    const key=JSON.stringify(['optional',needs,returns,spent,ledger.credit,...rows.map(r=>[r.item.id,r.qty,r.unit,r.take])]);
+    return {...bill,required:0,plan:{rows,change,detail,key,returns}};
+  }
   if(missing.length)throw Error('Required: '+describeParts(needs)+'. Missing: '+describeParts(missing)+'.');
   const balance=ledger.credit+available.reduce((sum,r)=>sum+r.unit*r.qty,0);
   const max=enabled('craftSalvage')?Math.min(balance,total-required):0;
@@ -221,14 +240,14 @@ export async function payCard(actor,item,qty,half,total,amount,expected){
       }
       throw error;
     }
-    await receipt(actor,qty+' × '+item.name,'Paid '+gp(bill.required)+' materials + '+gp(amount)+' credit + '+gp(bill.coins)+' coins'+(enabled('craftSalvage')?' · Credit left '+gp(bill.remaining):''));
+    await receipt(actor,qty+' × '+item.name,'Paid '+gp(bill.required)+' materials + '+gp(bill.credit)+' credit + '+gp(bill.coins)+' coins'+(enabled('craftSalvage')?' · Credit left '+gp(bill.remaining):''));
   },true);
 }
 async function checkout(actor,card,half){
   const item=await fromUuid(card.dataset.itemUuid);
   const qty=Number(card.dataset.craftingQuantity||1);
   if(!item?.isOfType?.('physical')||!Number.isSafeInteger(qty)||qty<1||item.isCurrency)throw Error('Invalid crafting target.');
-  if(['wand','scroll'].includes(item.system.category)&&!item.system.spell)throw Error(enabled('requireMaterials')?'Choose an item with its spell already selected.':'Use standard payment for items requiring spell selection.');
+  if(['wand','scroll'].includes(item.system.category)&&!item.system.spell)throw Error('Use the coin button for items requiring spell selection.');
   const total=craftPrice(actor,item,qty,half), balance=balanceOf(actor);
   if(enabled('requireMaterials')){
     const retail=craftPrice(actor,item,qty,false),start=purchasePlan(actor,read(actor),item,retail,total);
@@ -246,12 +265,11 @@ async function checkout(actor,card,half){
   const max=Math.min(total,balance);
   if(!max)throw Error('No credit available for this payment.');
   const result=await foundry.applications.api.DialogV2.wait({window:{title:'Apply Crafting Credit'},rejectClose:false,
-    content:'<p>'+qty+' × '+escapeHtml(item.name)+' · '+gp(total)+'</p><p>Available '+gp(balance)+'</p><label>Apply credit (gp)<input type="number" name="credit" min="0.01" step="0.01" max="'+max/100+'" value="'+max/100+'"></label>',
+    content:'<p>'+qty+' × '+escapeHtml(item.name)+' · '+gp(total)+'</p><p>Available '+gp(balance)+'</p><label>Maximum recipe credit (gp)<input type="number" name="credit" min="0.01" step="0.01" max="'+max/100+'" value="'+max/100+'"></label>',
     buttons:[{action:'cancel',label:'Cancel',callback:()=>null},{action:'review',label:'Review payment',callback:(_,b)=>Math.round(Number(b.form.elements.credit.value)*100)}]});
   if(!result)return;
-  const bill=creditSplit(total,balance,result);
-  const plan=planCredit(actor,read(actor),result);
-  if(await foundry.applications.api.DialogV2.confirm({window:{title:'Confirm crafting payment'},content:'<p>Credit '+gp(result)+' · Coins due '+gp(bill.coins)+' · Credit left '+gp(bill.remaining)+'</p><p>'+escapeHtml(plan.detail)+'</p>',rejectClose:false}))
+  const bill=purchasePlan(actor,read(actor),item,craftPrice(actor,item,qty,false),total,result),plan=bill.plan;
+  if(await foundry.applications.api.DialogV2.confirm({window:{title:'Confirm crafting payment'},content:'<p>Credit '+gp(bill.credit)+' · Coins due '+gp(bill.coins)+' · Credit left '+gp(bill.remaining)+'</p><p>'+escapeHtml(plan.detail)+'</p>',rejectClose:false}))
     await payCard(actor,item,qty,half,total,result,plan.key);
 }
 const report=e=>ui.notifications.error(e.message);
@@ -307,8 +325,9 @@ export function registerCreditHooks(){
         };
         if(enabled('requireMaterials')){
           button.textContent=(half?'Half price':'Full price')+' · Use materials';
-          native.replaceWith(button);
-        }else native.after(button);
+          if(!native.textContent.startsWith('Pay with coins'))native.textContent='Pay with coins · '+native.textContent;
+        }
+        native.after(button);
       }
     }
   });

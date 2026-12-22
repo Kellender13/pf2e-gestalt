@@ -30,10 +30,10 @@ export const SETTINGS_GROUPS=[
     b('krisTradeGoods',"Use Kris's Compendium of Trade Goods","With the PF2e edition active, priced treasure from Trade Goods counts toward Crafting Credit at its listed unit value. Armaments are excluded.",false,'craftSalvage')
   ]},
   {title:'Salvage',entries:[
-    b('salvageEnabled','Enable Salvage','Allow character owners to dismantle eligible inventory items.'),
+    b('salvageEnabled','Enable Salvage','Allow owners to dismantle eligible gear when the character is at least Trained in Crafting.'),
     b('salvageApproval','Require GM Approval for Salvage','Send player requests to the GM in chat. The GM reviews and rolls for the character.',false,'salvageEnabled'),
     b('inventorySalvage','Recover Inventory Materials','Create physical Crafting Materials instead of depositing abstract salvage value.',true,'salvageEnabled'),
-    b('requireMaterials','Require Crafting Materials','Require matching inventory materials at payment on Craft cards and advanced projects. Their value reduces the bill. Independent of Salvage and Crafting Credit.')
+    b('requireMaterials','Require Crafting Materials','Pay with coins is always available. When using materials, require the full recipe share. When off, matching credit covers as much as possible and coins cover shortages.')
   ]},
   {title:'Advanced Crafting & Invention',entries:[
     b('advancedCrafting','Enable Crafting Project Ledger','Required for the advanced workflow. Disabling it preserves projects and restores native Craft.'),

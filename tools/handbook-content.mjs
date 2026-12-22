@@ -74,7 +74,7 @@ export function chapters(manifest,notes,buildings,materials){
     table(['Rank','With formula','Without','Base price'],ranks.map((r,i)=>[r,[8,6,4,2][i]+' h',[16,12,8,4][i]+' h',[75,70,65,60][i]+'%']),[.24,.29,.23,.24]),
     'These times assume accelerated crafting and the formula benefit. Familiarity halves time four levels below the crafter and quarters it eight levels below. Minimum time is 30 minutes.',
     h('3   Complete or continue working'),
-    'Roll against the item-level DC. Failure resets fabrication hours. With material loss enabled, critical failure adds 2.5% of retail to the bill, even if abandoned. Success allows completion or optional extra work.',
+    'Roll against the item-level DC. Failure resets fabrication hours. With material loss enabled, critical failure adds 2.5% of retail to the bill, even if abandoned. Select Pay loss with credit to settle it early or choose credit when cancelling. Success allows completion or optional extra work.',
     tip('Each extra eight hours removes five percentage points, down to 50% before the critical discount. The final price rounds up to a whole copper piece.'));
   chapter('payment','Crafting','Pay with materials and coins','gems',
     'Choose Pay with coins to leave stock and credit untouched, even when Require Crafting Materials is on. The setting controls the material option on paid Craft cards and advanced projects.',

@@ -1,6 +1,6 @@
 import {facilities,openWorkshops} from './workshops.mjs';
 import {effects} from './workshop-rules.mjs';
-import { awardCredit, materialUnit, paymentLocks as locks, receipt, purchasePlan, balanceOf, consumeStock } from './credit.mjs';
+import { reviewLoss, awardCredit, materialUnit, paymentLocks as locks, receipt, purchasePlan, balanceOf, consumeStock } from './credit.mjs';
 import { MODULE_ID } from './constants.mjs';
 import { settingActive as enabled } from './settings.mjs';
 import { variantControls } from './sheet-controls.mjs';
@@ -345,6 +345,7 @@ export async function openAdvancedCrafting(actor) {
     const base=(inventor(actor)&&enabled('craftInventorSlots')?'<p>Prototype slots: '+prototypeSlots(actor.level)+'; installed: '+(mounted||'none')+'</p>':'')+'<p>Crafting Credit: '+gp(balanceOf(actor,s))+' | Completed projects: '+s.projects.filter(p=>p.phase==='complete').length+' | Known designs: '+s.designs.length+'</p><ul>'+rows+'</ul>';
     if(!game.user.isGM){await ask('Advanced Crafting — '+actor.name,base+'<p>Ask the GM to approve and advance projects.</p>',[['close','Close']]);return;}
     const buttons=[['start','New project'],['work','Log hours'],['check','Roll check'],['field','Approve field test'],['finish','Complete'],['cancelProject','Cancel project'],['close','Close']];
+    if(enabled('craftSalvage')&&list.some(p=>p.loss))buttons.splice(-1,0,['loss','Pay loss with credit']);
     if(enabled('workshopBoardsEnabled'))buttons.splice(-1,0,['workshops','Workshops']);
     if(enabled('craftSalvage')&&enabled('craftHarvesting'))buttons.splice(-1,0,['materials','Award materials']);
     if(enabled('craftReverseEngineering'))buttons.splice(-1,0,['formula','Reverse engineer']);
@@ -372,9 +373,19 @@ export async function openAdvancedCrafting(actor) {
       } else if(a.action==='formula'){
         const b=await ask('Reverse engineer design',input('uuid','World / compendium source UUID')+checkbox('approved','GM verified access, studied actual item and spent required research time'),[['roll','Roll Crafting'],['cancel','Cancel']]);
         if(b?.action==='roll'&&b.approved)await learnFormula(actor,b.uuid);
+      } else if(a.action==='loss'){
+        const p=target(s,a.id);
+        await reviewLoss(actor,p.source,p.loss,{projectId:p.id});
       } else if(a.action==='cancelProject'){
         const b=await ask('Cancel project','<p>Outstanding failed-material costs will be charged. Cancel permanently?</p>',[['yes','Cancel project'],['no','Keep']]);
-        if(b?.action==='yes')await cancelProject(actor,a.id);
+        if(b?.action==='yes'){
+          const p=target(s,a.id);
+          if(p.loss&&enabled('craftSalvage')){
+            const choice=await ask('Pay outstanding loss',gp(p.loss),[['credit','Apply credit'],['coins','Pay with coins'],['back','Keep project']]);
+            if(!['credit','coins'].includes(choice?.action)||!await reviewLoss(actor,p.source,p.loss,{projectId:p.id,coinsOnly:choice.action==='coins'}))continue;
+          }
+          await cancelProject(actor,a.id);
+        }
       } else if(a.action==='install'){
         const b=await ask('Install prototype',select('prototype','Prototype',actor.items.filter(i=>prototypeSlugs.includes(i.getFlag(MODULE_ID,'craftCatalogSlug'))).map(i=>[i.id,i.name]))+
           select('host','Host',actor.items.filter(i=>physicalTypes.includes(i.type)).map(i=>[i.id,i.name]))+checkbox('approved','GM approved host compatibility and installation'),[['install','Install'],['cancel','Cancel']]);

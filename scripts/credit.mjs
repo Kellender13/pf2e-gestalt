@@ -50,8 +50,8 @@ export function planCredit(actor,ledger,amount){
   const detail=rows.length?'Consume '+rows.map(r=>r.take+' × '+r.item.name).join(', ')+'. Change: '+gp(remainder)+(returns.length?' in generic stock':''):'';
   return {rows,change,returns,detail,key:JSON.stringify([ledger.credit,...rows.map(r=>[r.item.id,r.qty,r.unit,r.take])])};
 }
-export function purchasePlan(actor,ledger,item,retail,total,amount=0,coinsOnly=false){
-  const strict=enabled('requireMaterials');
+export function purchasePlan(actor,ledger,item,retail,total,amount=0,coinsOnly=false,loss=false){
+  const strict=!loss&&enabled('requireMaterials');
   if(coinsOnly||(!strict&&!amount)){
     const bill=creditSplit(total,ledger.credit,0);
     return {...bill,plan:{rows:[],change:ledger.credit,detail:'Coins only',key:'coins:'+total},required:0};
@@ -243,6 +243,74 @@ export async function payCard(actor,item,qty,half,total,amount,expected){
     await receipt(actor,qty+' × '+item.name,'Paid '+gp(bill.required)+' materials + '+gp(bill.credit)+' credit + '+gp(bill.coins)+' coins'+(enabled('craftSalvage')?' · Credit left '+gp(bill.remaining):''));
   },true);
 }
+export async function reviewLoss(actor,item,total,{projectId,messageId,coinsOnly=false}){
+  if(!Number.isSafeInteger(total)||total<=0||(!projectId&&!messageId))throw Error('No outstanding loss.');
+  const ledger=read(actor);
+  const amount=coinsOnly?0:Math.min(total,balanceOf(actor,ledger));
+  if(!coinsOnly&&!amount)throw Error('No credit available. Choose coins instead.');
+  const quote=s=>purchasePlan(actor,s,item,0,total,amount,coinsOnly,true);
+  const preview=quote(ledger);
+  if(!await foundry.applications.api.DialogV2.confirm({window:{title:'Pay crafting loss'},rejectClose:false,
+    content:'<p>'+escapeHtml(item.name)+' · '+gp(total)+'</p><p>'+escapeHtml(preview.plan.detail)+'</p><p>Credit '+gp(preview.credit)+' · Coins '+gp(preview.coins)+'</p>'}))return false;
+  return exclusive(actor,async s=>{
+    const project=projectId&&s.projects.find(p=>p.id===projectId);
+    if(projectId&&(!game.user.isGM||!enabled('advancedCrafting')||project?.loss!==total||['complete','settling'].includes(project.phase)))throw Error('Review the project again.');
+    if(messageId&&s.paidLosses?.includes(messageId))throw Error('Loss already paid.');
+    const bill=quote(s);
+    if(bill.plan.key!==preview.plan.key)throw Error('Credit changed. Review payment again.');
+    let charged=false,restore;
+    try{
+      if(bill.coins){
+        charged=await actor.inventory.removeCoins({cp:bill.coins},{byValue:true});
+        if(!charged)throw Error('Insufficient coins.');
+      }
+      restore=await consumeStock(actor,bill.plan);
+      s.credit=bill.plan.change;
+      if(project)project.loss=0;
+      if(messageId)(s.paidLosses??=[]).push(messageId);
+      await save(actor,s);
+      const live=read(actor);
+      if(live.credit!==s.credit||(project&&live.projects.find(p=>p.id===projectId)?.loss!==0)||(messageId&&!live.paidLosses?.includes(messageId)))throw Error('Loss payment could not be saved.');
+    }catch(e){
+      if(restore)await restore();
+      if(charged)await actor.inventory.addCoins({cp:bill.coins});
+      throw e;
+    }
+    await receipt(actor,item.name,'Crafting loss paid · Credit '+gp(bill.credit)+' · Coins '+gp(bill.coins));
+    return true;
+  });
+}
+function lossButtons(actor,card,messageId){
+  const native=card.querySelector('button[data-action="lose-materials"]');
+  if(!native||native.disabled||!messageId)return;
+  const paid=()=>read(actor).paidLosses?.includes(messageId);
+  const buttons=[true,false].map(coinsOnly=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.textContent=coinsOnly?'Pay loss with coins · '+native.textContent:'Pay loss with credit';
+    b.onclick=async event=>{
+      event.preventDefault();event.stopPropagation();
+      if(b.disabled||paid())return;
+      buttons.forEach(x=>x.disabled=true);
+      try{
+        const item=await fromUuid(card.dataset.itemUuid);
+        const qty=Number(card.dataset.craftingQuantity||1);
+        if(!item?.isOfType?.('physical')||!Number.isSafeInteger(qty)||qty<1)throw Error('Invalid crafting target.');
+        // Mirror PF2e's two rounding steps for the native lost-materials action.
+        const total=actor.inventory.coins.constructor.fromPrice(item.price,qty).scale(.5).scale(.1).copperValue;
+        await reviewLoss(actor,item,total,{messageId,coinsOnly});
+      }catch(e){report(e);}
+      finally{refresh();}
+    };
+    return b;
+  });
+  function refresh(){
+    for(const b of buttons){b.disabled=!!paid();if(b.disabled)b.textContent='Loss paid';}
+    buttons[1].hidden=!!paid();
+  }
+  refresh();
+  native.replaceWith(...buttons);
+}
 async function checkout(actor,card,half){
   const item=await fromUuid(card.dataset.itemUuid);
   const qty=Number(card.dataset.craftingQuantity||1);
@@ -306,6 +374,10 @@ export function registerCreditHooks(){
   });
   Hooks.on('renderChatMessageHTML',(message,root)=>{
     const actor=message.actor,ctx=message.flags?.pf2e?.context;
+    if(active(actor)&&ctx?.options?.includes('action:craft')&&['failure','criticalFailure'].includes(ctx.outcome)){
+      for(const card of root.querySelectorAll('[data-crafting-result][data-item-uuid]'))lossButtons(actor,card,message.id);
+      return;
+    }
     if((!active(actor)&&!(enabled('requireMaterials')&&actor?.type==='character'&&actor.isOwner))||!ctx?.options?.includes('action:craft')||!['success','criticalSuccess'].includes(ctx.outcome))return;
     for(const card of root.querySelectorAll('[data-crafting-result][data-item-uuid]')){
       if(card.querySelector('.gestalt-credit-pay'))continue;

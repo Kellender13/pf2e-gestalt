@@ -1,5 +1,11 @@
 # Changes
 
+## 1.4.1 — Material payment fix
+
+Material payments on Craft chat cards now skip unnecessary balance updates. This fixes a false “Payment cancelled” error after choosing Yes. When spending stored credit, the module verifies the saved balance before taking coins or inventory materials.
+
+No settings changes or credit conversions are required. Reload the world after updating and reopen the payment dialog.
+
 ## 1.4.0 — Material recipes and player salvage
 
 Owners can right-click inventory gear or choose Salvage on the Crafting tab. A Reclamation Station in the active workshop is selected automatically. GMs can require approval in chat. Resolved rolls destroy the selected quantity, even on a critical failure.

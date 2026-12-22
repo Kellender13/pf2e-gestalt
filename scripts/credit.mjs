@@ -194,8 +194,13 @@ export async function payCard(actor,item,qty,half,total,amount,expected){
     source.flags[MODULE_ID].crafted={paid:total,quantity:qty};
     if(item.uuid?.startsWith('Compendium.'))source._stats={...source._stats,compendiumSource:item.uuid};
     const prior=s.credit;
-    s.credit=plan.change;
-    if(!await save(actor,s))throw Error('Payment cancelled.');
+    // Inventory-only payments need no flag update. A no-op can return no document.
+    const changed=prior!==plan.change;
+    if(changed){
+      s.credit=plan.change;
+      await save(actor,s);
+      if(read(actor).credit!==plan.change)throw Error('Crafting Credit could not be saved. No coins or materials were taken.');
+    }
     let charged=false,restore;
     try{
       if(bill.coins){
@@ -207,9 +212,13 @@ export async function payCard(actor,item,qty,half,total,amount,expected){
       if(!created?.length)throw Error('Item creation failed.');
     }catch(error){
       if(restore)await restore();
-      s.credit=prior;
-      await save(actor,s);
       if(charged)await actor.inventory.addCoins({gp:Math.floor(bill.coins/100),sp:Math.floor(bill.coins%100/10),cp:bill.coins%10});
+      if(changed){
+        const current=read(actor);
+        current.credit=prior;
+        await save(actor,current);
+        if(read(actor).credit!==prior)throw Error('Stored credit refund failed. Ask the GM to check the balance before retrying.',{cause:error});
+      }
       throw error;
     }
     await receipt(actor,qty+' × '+item.name,'Paid '+gp(bill.required)+' materials + '+gp(amount)+' credit + '+gp(bill.coins)+' coins'+(enabled('craftSalvage')?' · Credit left '+gp(bill.remaining):''));

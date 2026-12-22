@@ -112,3 +112,31 @@ test('Kris source retains artwork, funds its recipe and returns the exact excess
   await payCard(actor,armor,1,true,1000,0);
   assert.equal(balanceOf(actor),25);
 });
+test('confirmed material payments skip an unchanged stored balance with either recipe setting',async()=>{
+  for(const requireMaterials of [true,false]){
+    const {actor,armor,settings}=world();
+    settings.requireMaterials=requireMaterials;
+    await grantStock(actor,await sources([{name:GENERIC,cp:1000}]));
+    let writes=0;
+    actor.setFlag=async()=>{writes++;return undefined;};
+    await payCard(actor,armor,1,true,1000,requireMaterials?0:1000);
+    assert.equal(writes,0);
+    assert.equal(actor.cash,3000);
+    assert.equal(balanceOf(actor),0);
+    assert.equal([...actor.items.values()].filter(i=>i.type==='armor').length,1);
+  }
+});
+test('stored credit must actually change before charging coins, regardless of the update return value',async()=>{
+  const {actor,armor,settings,flags}=world();
+  settings.requireMaterials=false;
+  flags.craftProjects.credit=500;
+  actor.setFlag=async()=>true;
+  await assert.rejects(payCard(actor,armor,1,true,1000,500),/could not be saved/);
+  assert.equal(actor.cash,3000);
+  assert.equal(actor.items.size,0);
+  actor.setFlag=async(_,key,value)=>{flags[key]=structuredClone(value);};
+  await payCard(actor,armor,1,true,1000,500);
+  assert.equal(actor.cash,2500);
+  assert.equal(flags.craftProjects.credit,0);
+  assert.equal(actor.items.size,1);
+});

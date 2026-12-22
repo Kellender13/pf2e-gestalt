@@ -1,3 +1,4 @@
+import {activities} from '../scripts/downtime.mjs';
 import {SETTINGS_GROUPS} from '../scripts/settings.mjs';
 import {UPGRADES,TIERS,SLOTS} from '../scripts/workshop-rules.mjs';
 import {QUALITY,WORKSHOPS,COMPLEXITY} from '../scripts/advanced-crafting.mjs';
@@ -66,6 +67,21 @@ export function chapters(manifest,notes,buildings,materials){
     h('Inventor innovations'),
     'Use the weapon or armor linked by the class. Drag a compatible entry from PF2e Class Features onto the panel or choose an open slot. Initial, breakthrough and revolutionary slots require the matching class features at levels 1, 7 and 15. PF2e applies the feature rules.',
     tip('Class grants are shown for reference. Resolve Reconfigure or retraining before removing a module-added feature. Construct companions use a separate actor. This panel does not modify them.'));
+  chapter('downtime','Expanded downtime','Plan the party’s downtime','library',
+    'Enable Expanded Downtime under PF2E Homebrew Rules. The GM opens module tools → Downtime or uses New schedule from a character’s Downtime button. Select one location and 1–365 consecutive days. For mixed travel, finish one block before starting the next.',
+    table(['Location','Periods per day','One week','30 days'],[['City','4','28','120'],['Outside a city','3','21','90']],[.34,.25,.20,.21]),
+    h('Choose how to spend your time'),
+    'On your sheet choose Downtime, review an activity, name the target and commit whole periods. Projects can span schedules. Each character has a separate budget. Opening a new schedule or ending the current one retires all unused periods. Neither action changes the world clock.',
+    'Each project holds one benefit. Use benefit spends it and posts a receipt to active owners and GMs. Apply effects manually. Declare before rolling. Use at most one downtime benefit per check. Benefits cannot be traded, sold or converted into credit. Agree on story rewards and unavailable jobs with the GM.',
+    h('Income and crafting'),
+    'Limit Earn Income defaults on. Each paid day reserves one period. The ledger caps paid days at the schedule length. Resolve payment once through your normal rules. The ledger neither awards coins nor blocks outside rolls. A Craft or repair period reserves two hours. Log them separately in your crafting project.',
+    tip('A city week gives 28 periods. Spend 7 earning income, 8 on a council brief, 6 building a contact, 4 on archives and 3 rehearsing teamwork. All 28 periods are accounted for.'));
+  for(const [area,label,art] of [['city','City projects','scribe'],['field','Beyond the city','wood'],['any','Activities in either location','tools']]){
+    chapter('downtime-'+area,'Expanded downtime',label,art,
+      'A number is the total periods needed. Variable activities reserve time for rules you resolve separately.',
+      table(['Activity','Periods','Result'],activities.filter(a=>a.area===area).map(a=>[a.name,String(a.cost||'Variable'),a.reward]),[.25,.14,.61]),
+      tip('Record the subject when you begin. The same subject stays with the project until completion. Story and kingdom effects require GM adjudication.'));
+  }
   chapter('projects','Crafting','From formula to finished item','anvil',
     'The GM manages projects on the character’s Advanced Crafting sheet. Owners can inspect progress. Use one GM editor per transaction.',
     h('1   Approve the project'),

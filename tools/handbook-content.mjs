@@ -75,13 +75,20 @@ export function chapters(manifest,notes,buildings,materials){
     'On your sheet choose Downtime, review an activity, name the target and commit whole periods. Projects can span schedules. Each character has a separate budget. Opening a new schedule or ending the current one retires all unused periods. Neither action changes the world clock.',
     'Each project holds one benefit. Use benefit spends it and posts a receipt to active owners and GMs. Apply effects manually. Declare before rolling. Use at most one downtime benefit per check. Benefits cannot be traded, sold or converted into credit. Agree on story rewards and unavailable jobs with the GM.',
     h('Income and crafting'),
-    'Limit Earn Income defaults on. Each paid day reserves one period. The ledger caps paid days at the schedule length. Resolve payment once through your normal rules. The ledger neither awards coins nor blocks outside rolls. A Craft or repair period reserves two hours. Log them separately in your crafting project.',
+    'Limit Earn Income defaults on. Each paid day reserves one period. The ledger excludes full days already booked for other activities. Resolve payment once through your normal rules. The ledger neither awards coins nor blocks outside rolls. A Craft or repair period reserves two hours. Log them separately in your crafting project.',
     tip('A city week gives 28 periods. Spend 7 earning income, 8 on a council brief, 6 building a contact, 4 on archives and 3 rehearsing teamwork. All 28 periods are accounted for.'));
   for(const [area,label,art] of [['city','City projects','scribe'],['field','Beyond the city','wood'],['any','Activities in either location','tools']]){
     chapter('downtime-'+area,'Expanded downtime',label,art,
       'A number is the total periods needed. Variable activities reserve time for rules you resolve separately.',
-      table(['Activity','Periods','Result'],activities.filter(a=>a.area===area&&!isCourse(a.id)).map(a=>[a.name,String(a.cost||'Variable'),a.reward]),[.25,.14,.61]),
+      table(['Activity','Periods','Result'],activities.filter(a=>a.area===area&&!isCourse(a.id)&&!a.standard).map(a=>[a.name,a.id==='additionalDays'?'Full days':String(a.cost||'Variable'),a.reward]),[.25,.14,.61]),
       tip('Record the subject when you begin. The same subject stays with the project until completion. Story and kingdom effects require GM adjudication.'));
+  }
+  for(const days of [true,false]){
+    chapter(days?'pf2e-days':'pf2e-periods','Expanded downtime',days?'PF2e activities by day':'PF2e activities by period',days?'scribe':'tools',
+      days?'Full days use four city periods or three outside. They share the calendar with skill training and paid work. A number indicates a tracked project. Variable means enter the agreed days to reserve.':'Periods are the campaign’s scheduling unit. Check the original action for duration and prerequisites. Repair and Learn a Spell are exploration activities that can also be scheduled between adventures.',
+      table(['Activity',days?'Days':'Periods','How to resolve'],activities.filter(a=>a.standard&&a.days===days).map(a=>[a.name,String(a.cost||'Variable'),a.reward]),[.25,.15,.60]),
+      days?'On completion, find retraining under Ready benefits and mark it resolved after the GM supervises the replacement. A swap does not grant a second choice. For longer class changes, reserve additional full days.':'Use More PF2e downtime actions to browse additional downtime-tagged actions and owned feats when available. Read the source, choose days or periods, then reserve time. The ledger records the activity by name.',
+      tip('Reserve and roll launches one supported native action. Cancelling the subsequent PF2e roll leaves the time reserved. Retry directly on the sheet without booking again.'));
   }
   chapter('training','Expanded downtime','Train your character','library',
     'Choose a skill rank or feat before spending whole days. Training can span schedules. In Ready benefits, choose Use benefit. An eligible substitute cannot cost more than the completed training. You may hold one completed course of each type.',

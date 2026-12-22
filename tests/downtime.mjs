@@ -25,7 +25,7 @@ test('location, partial projects, locked targets, one benefit and one redemption
   const third=allocate(second,{...city,id:'three'},{id:'legacy',use:true});
   assert.equal(third.used,0);
   assert.throws(()=>allocate(third,field,{id:'legacy',use:true}),/spent/);
-  assert.equal(activities.filter(a=>a.cost>0).length,21);
+  assert.equal(activities.filter(a=>!a.standard&&a.cost>0).length,21);
 });
 test('actor persistence, permission checks, stale sessions and escaped receipts',async()=>{
   const settings={expandedDowntime:true,downtimeSchedule:city,downtimeIncomeLimit:true};
@@ -205,4 +205,55 @@ test('linked innovation receives one weapon or armor ability and the inventor ge
     await assert.rejects(grantAbility(actor,choice,2,'key'),/still active/);
     assert.deepEqual(source.system.runes.property,[rune]);
   }
+});
+
+import {standard,references,launch} from '../scripts/pf2e-downtime.mjs';
+test('PF2e retraining carries full days between schedules without creating training grants',()=>{
+  const start=allocate(null,city,{id:'retrainFeat',count:4,note:'Swap feat'});
+  assert.equal(start.used,16);
+  assert.equal(start.progress.retrainFeat.done,4);
+  assert.throws(()=>allocate(start,city,{id:'income',count:4}),/paid/);
+  const end=allocate(start,field,{id:'retrainFeat',count:3});
+  assert.equal(end.used,9);
+  assert.deepEqual(end.ready.retrainFeat,{target:'Swap feat'});
+  assert.equal(end.ready.featTraining,undefined);
+  const resolved=allocate(end,field,{id:'retrainFeat',use:true});
+  assert.equal(resolved.used,9);
+  assert.equal(resolved.ready.retrainFeat,null);
+});
+test('standard, extra and homebrew activities share one remaining budget',()=>{
+  let state=allocate(null,city,{id:'income',count:2});
+  for(const id of ['subsist','rest','forgery','disease','extraDay'])state=allocate(state,city,{id,count:1});
+  assert.equal(state.used,22);
+  assert.throws(()=>allocate(state,city,{id:'skillTraining',count:1,plan:{cost:40,target:'Medicine'}}),/full days/);
+  for(const id of ['craft','repair','learnSpell','extraPeriod','care'])state=allocate(state,city,{id,count:1,note:'test'});
+  assert.equal(state.used,27);
+  assert.throws(()=>allocate(state,city,{id:'craft',count:2}),/budget/);
+  assert.equal(standard.length,13);
+});
+test('PF2e action references merge owned and compendium actions without duplicate income',async()=>{
+  const action=(name,slug)=>({name,type:'action',_id:slug,system:{slug,traits:{value:['downtime']}}});
+  const special=action('Special project','special-project');
+  const actor={items:[{...special,type:'feat',uuid:'Actor.X.Item.Y'},action('Earn Income','earn-income')]};
+  globalThis.game={packs:new Map([['pf2e.actionspf2e',{getIndex:async()=>[special,action('Earn Income','earn-income'),action('Subsist','subsist'),{...action('Stride','stride'),system:{}}]}]])};
+  const refs=await references(actor);
+  assert.equal(refs.entries.size,2);
+  assert.equal(refs.extras.length,1);
+  assert.equal(refs.extras[0].uuid,'Actor.X.Item.Y');
+  game.packs.clear();
+  assert.equal((await references(actor)).extras.length,1);
+});
+test('native actions dispatch once with the selected actor and skill',async()=>{
+  const actor={id:'test'},calls=[];
+  const record=opts=>calls.push(opts);
+  globalThis.game={pf2e:{actions:{get:()=>({use:record}),subsist:record,craft:record,repair:record,treatDisease:record,createForgery:record}}};
+  await launch(actor,'subsist','society');
+  await launch(actor,'learnSpell','nature');
+  for(const id of ['craft','repair','disease','forgery'])await launch(actor,id);
+  assert.equal(calls.length,6);
+  assert.equal(calls[0].actors,actor);
+  assert.equal(calls[0].skill,'society');
+  assert.equal(calls[1].statistic,'nature');
+  await assert.rejects(launch(actor,'subsist','arcana'),/valid skill/);
+  await assert.rejects(launch(actor,'income'),/unavailable/);
 });

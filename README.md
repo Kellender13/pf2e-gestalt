@@ -1,5 +1,13 @@
 # PF2E Homebrew Rules
 
+## 1.10.0 — Reverse engineering
+
+The GM can select one inventory item in Advanced Crafting → Reverse engineer. Review the source and material returns before rolling. Learned formulas appear on the PF2e Crafting tab and in the project ledger.
+
+Critical success keeps the item and teaches the formula. Success consumes it and awards the formula plus 100% recipe materials. Failure consumes it for the formula alone. Critical failure consumes it for 50% Generic Crafting Material only.
+
+Returns use one unit’s value, capped at recorded crafting cost when available. If the item has no linked source, learning creates a world Item template for the formula. Keep this template so the formula remains usable.
+
 ## 1.9.0 — PF2e downtime activities
 
 The Downtime activity picker now groups 13 PF2e activities and related tasks separately from homebrew choices. Both use the same calendar, income limit and character ledger. More PF2e downtime actions includes additional downtime-tagged actions and feats when available.
@@ -98,7 +106,7 @@ Formerly PF2e Gestalt. The internal module ID (`pf2e-gestalt`), installation man
 
 Dual Class, Ancestry Paragon, Skill Paragon, and item-based relic management for Pathfinder Second Edition in Foundry VTT.
 
-Version **1.9.0**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
+Version **1.10.0**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
 
 ## Requirements
 
@@ -176,7 +184,7 @@ Enable **Advanced Crafting** and the desired subordinate switches in Configure S
 4. Successful base costs are 75/70/65/60% retail. Optional extra work saves 5 percentage points per eight hours to a 50% **pre-critical** floor. Critical success halves that computed price, including extra-work discounts, so the actual minimum is 25% retail. All amounts round up once to copper. Materials are estimated, not debited until completion; damage charges are additional.
 5. Select optional quality properties, then complete: use crafting-only material credit if requested, debit remaining coins, and create the item. A completed project cannot be paid twice. If interrupted in the settling phase, inspect inventory and coins before manually reconciling the actor flag; never repeat payment blindly. One GM editor at a time.
 
-Research projects have 1/3/5/8/12 RP requirements and adjusted DCs, inventor bonus progress at level 3, prototype fabrication, GM-confirmed field testing, refinement, and a stored formula. Inventor benefits add time reductions (25%, then 50% at level 7), tracked prototype slots at 1/7/15, and an optional once-per-world-day success upgrade for research/refinement at level 19. Mount an individually fabricated catalog prototype to a GM-approved owned item; one per host. These are separate from official innovation modifications. Reverse engineering is a GM-approved check after studying the actual item; the module stores the learned design in the ledger, not PF2e's native formula book.
+Research projects have 1/3/5/8/12 RP requirements and adjusted DCs, inventor bonus progress at level 3, prototype fabrication, GM-confirmed field testing, refinement, and a stored formula. Inventor benefits add time reductions (25%, then 50% at level 7), tracked prototype slots at 1/7/15, and an optional once-per-world-day success upgrade for research/refinement at level 19. Mount an individually fabricated catalog prototype to a GM-approved owned item; one per host. These are separate from official innovation modifications. Reverse engineering stores learned formulas in the ledger and PF2e’s native formula book.
 
 Quality selections are stored on the finished item; applicable source HP, hardness and bulk data are adjusted, although material-derived values may override source changes. Other quality effects and prototype activations require manual GM adjudication; they are not automatic combat actions. Workshop selection applies optional time and circumstance modifiers. Harvested materials are GM-awarded crafting-only credit. Standalone Salvage consumes the selected quantity of unequipped items on every resolved roll. Critical success recovers 100% of eligible value, success 75%, failure 50%, and critical failure 0%. Recorded crafting cost caps eligible value. GM recipe overrides take precedence. Material splits divide the recovered value after the roll. Do not use native full-value sale for discounted crafted items: commercial production/resale must be adjudicated separately. Transferred/split/modified item provenance and simultaneous clients are not transactionally protected.
 

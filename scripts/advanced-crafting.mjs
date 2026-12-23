@@ -1,3 +1,5 @@
+import {GENERIC,portions,describeParts,sources,grantStock} from './materials.mjs';
+import {recipeFor} from './salvage.mjs';
 import {materialPrice,stationEffects,stationSummary,facilities,openWorkshops} from './workshops.mjs';
 
 import { reviewLoss, awardCredit, materialUnit, paymentLocks as locks, receipt, purchasePlan, balanceOf, consumeStock } from './credit.mjs';
@@ -294,14 +296,95 @@ export async function awardMaterials(actor,cp) {
   if(enabled('physicalCredit')&&enabled('craftHarvesting'))return awardCredit(actor,integer(cp,1,100000000),'Harvesting');
   return locked(actor,async s=>{if(!enabled('craftSalvage')||!enabled('craftHarvesting'))throw Error('Harvesting is disabled.');s.credit+=integer(cp,0,100000000);await save(actor,s);});
 }
-export async function learnFormula(actor,uuid) {
+const formulas=actor=>clone(actor._source?.system?.crafting?.formulas??actor.system?.crafting?.formulas??[]);
+const degrees=['Critical Failure','Failure','Success','Critical Success'];
+function previewStudy(actor,id){
+  const item=actor.items.get(id);
+  if(!item)throw Error('Select an inventory item.');
+  const {level}=checkItem(actor,item);
+  if(item.isEquipped||item.contents?.size||item.contents?.length||item.subitems?.length||item.subitems?.size)
+    throw Error('Unequip the item, empty its contents and remove attached items first.');
+  if(item.getFlag(MODULE_ID,'prototypeHost')||actor.items.some(i=>i.getFlag(MODULE_ID,'prototypeHost')===id))
+    throw Error('Uninstall prototypes before reverse engineering.');
+  const qty=item.quantity??1,paid=item.getFlag(MODULE_ID,'crafted');
+  const value=Math.min(priceCP(item),paid?Math.floor(paid.paid/paid.quantity):Infinity);
+  if(!Number.isSafeInteger(qty)||qty<1||!Number.isSafeInteger(value)||value<0||DC[level]===undefined)throw Error('Invalid quantity, value or level.');
+  const uuid=[item._stats?.compendiumSource,item.sourceId,item._stats?.duplicateSource].find(u=>u?.startsWith('Compendium.')||u?.startsWith('Item.'));
+  return {id,qty,uuid,level,value,name:item.name,full:portions(recipeFor(item),value),half:Math.floor(value/2),original:item.toObject()};
+}
+async function formulaTemplate(q){
+  if(q.uuid){
+    const source=await fromUuid(q.uuid);
+    if(!source||source.actor||source.type!==q.original.type)throw Error('Formula source missing. Restore the world or compendium item before rolling.');
+    return source;
+  }
+  return null;
+}
+async function createTemplate(q,actor){
+  const data=clone(q.original);
+  delete data._id;delete data._stats;delete data.folder;
+  delete data.flags?.[MODULE_ID];
+  data.system.quantity=1;
+  data.system.containerId=null;
+  data.ownership={default:0};
+  for(const user of game.users)if(!user.isGM&&actor.testUserPermission(user,'OWNER'))data.ownership[user.id]=2;
+  const template=await Item.create(data);
+  if(!template?.uuid)throw Error('World formula template creation cancelled.');
+  return template;
+}
+export async function learnFormula(actor,id){
   return locked(actor,async s=>{
     if(!enabled('craftReverseEngineering'))throw Error('Reverse engineering is disabled.');
-    const item=await fromUuid(uuid);
-    if(!item||item.actor)throw Error('Select a world or compendium item.');
-    checkItem(actor,item);
-    const outcome=await roll(actor,DC[item.level??item.system.level.value],'Reverse Engineer: '+item.name);
-    if(outcome>=2&&!s.designs.includes(uuid)){s.designs.push(uuid);await save(actor,s);}
+    const q=previewStudy(actor,id),source=await formulaTemplate(q);
+    const confirm=await foundry.applications.api.DialogV2.confirm({window:{title:'Reverse engineer · '+q.name},rejectClose:false,
+      content:'<p>Study one '+esc(q.name)+' (stack of '+q.qty+'). Crafting DC '+DC[q.level]+'.</p>'+
+        '<p>'+(source?'Formula source · '+esc(source.name):'No linked source. Learning creates a world Item template readable by character owners. Keep that template for the formula.')+'</p>'+
+        '<ul><li>Critical Success · Keep the item and learn the formula.</li><li>Success · Destroy one, learn the formula and recover '+esc(describeParts(q.full)||'no materials')+'.</li>'+
+        '<li>Failure · Destroy one and learn the formula only.</li><li>Critical Failure · Destroy one and recover '+q.half+' cp of generic crafting material only.</li></ul>'+
+        '<p>Confirm access and research time, then roll?</p>'});
+    if(!confirm)return null;
+    const verify=()=>{
+      requireGM(actor);
+      if(!enabled('craftReverseEngineering')||JSON.stringify(q)!==JSON.stringify(previewStudy(actor,id))||JSON.stringify(s)!==JSON.stringify(getState(actor)))throw Error('Inventory or project changed. Review again.');
+    };
+    verify();
+    const outcome=await roll(actor,DC[q.level],'Reverse Engineer: '+q.name);
+    if(outcome===null)return null;
+    verify();
+    const parts=outcome===2?q.full:outcome===0&&q.half?[{name:GENERIC,cp:q.half}]:[];
+    const output=await sources(parts,outcome===2);
+    let template,undo,removed=false;
+    try{
+      if(outcome!==0&&!source)template=await createTemplate(q,actor);
+      undo=await grantStock(actor,output);
+      verify();
+      const item=actor.items.get(id);
+      if(outcome!==3){
+        if(q.qty===1)await item.delete();
+        else await item.update({'system.quantity':q.qty-1});
+        removed=q.qty===1?!actor.items.has(id):actor.items.get(id)?.quantity===q.qty-1;
+        if(!removed)throw Error('Item removal cancelled.');
+      }
+      if(outcome!==0){
+        const uuid=(source??template).uuid;
+        const current=formulas(actor);
+        const changes={};
+        if(!current.some(f=>f.uuid===uuid))changes['system.crafting.formulas']=[...current,{uuid}];
+        if(!s.designs.includes(uuid))changes['flags.'+MODULE_ID+'.craftProjects.designs']=[...s.designs,uuid];
+        if(Object.keys(changes).length)await actor.update(changes);
+        if(!formulas(actor).some(f=>f.uuid===uuid)||!getState(actor).designs.includes(uuid))throw Error('Formula save cancelled.');
+      }
+    }catch(error){
+      if(undo)await undo();
+      if(removed){
+        if(q.qty===1)await actor.createEmbeddedDocuments('Item',[{...q.original,_id:id}],{keepId:true});
+        else await actor.items.get(id).update({'system.quantity':q.qty});
+      }
+      if(template)await template.delete();
+      throw error;
+    }
+    await receipt(actor,'Reverse Engineer · '+q.name,degrees[outcome]+' · '+(outcome===3?'Item retained':'One item destroyed')+
+      (outcome?' · Formula on Crafting tab':' · No formula learned')+(parts.length?' · '+describeParts(parts):''));
     return outcome;
   });
 }
@@ -399,8 +482,10 @@ export async function openAdvancedCrafting(actor) {
         const b=await ask('Award harvested materials',input('cp','Value in copper pieces','number','100'),[['award','Award'],['cancel','Cancel']]);
         if(b?.action==='award')await awardMaterials(actor,b.cp);
       } else if(a.action==='formula'){
-        const b=await ask('Reverse engineer design',input('uuid','World / compendium source UUID')+checkbox('approved','GM verified access, studied actual item and spent required research time'),[['roll','Roll Crafting'],['cancel','Cancel']]);
-        if(b?.action==='roll'&&b.approved)await learnFormula(actor,b.uuid);
+        const items=actor.items.filter(i=>physicalTypes.includes(i.type)&&!materialUnit(i)&&!i.isCurrency&&!i.system.temporary);
+        if(!items.length)throw Error('No equipment available to study.');
+        const b=await ask('Reverse engineer design',select('item','Inventory item',items.map(i=>[i.id,i.name+' × '+i.quantity+' · '+i.id.slice(-4)])),[['study','Review outcomes'],['cancel','Cancel']]);
+        if(b?.action==='study')await learnFormula(actor,b.item);
       } else if(a.action==='loss'){
         const p=target(s,a.id);
         await reviewLoss(actor,p.source,p.loss,{projectId:p.id});

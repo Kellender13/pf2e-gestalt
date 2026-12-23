@@ -53,7 +53,7 @@ export const SETTINGS_GROUPS=[
     b('craftResearch','Research & Invention','Enable RP, experimental designs and stored formulas.',false,'advancedCrafting'),
     b('craftFieldTesting','Prototype Field Testing','Require GM-approved field testing before an invention is finished.',true,'craftResearch'),
     b('craftRefinement','Prototype Refinement','Require a final refinement check after prototype fabrication/testing.',true,'craftResearch'),
-    b('craftReverseEngineering','Reverse Engineering','Enable reverse engineering of existing items.',true,'craftResearch'),
+    b('craftReverseEngineering','Reverse Engineering','Study one inventory item. Learn a Crafting tab formula except on critical failure. Only critical success keeps the item.',true,'craftResearch'),
     b('craftInventor','Inventor Benefits','Enable the Inventor-specific rules selected below.',false,'advancedCrafting'),
     b('craftInventorSpeed','Inventor: Engineering Speed','25% time reduction, improving to 50% at level 7.',true,'craftInventor'),
     b('craftInventorResearch','Inventor: Rapid Development','One bonus RP on successful research checks from level 3.',true,'craftInventor'),

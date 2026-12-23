@@ -3,7 +3,7 @@ import test from 'node:test';
 import {catalog,GENERIC,portions,requirement,grantStock,sources} from '../scripts/materials.mjs';
 import {reviewLoss,balanceOf,payCard,purchasePlan,awardCredit,registerCreditHooks} from '../scripts/credit.mjs';
 import {recipeFor,salvage,salvagePreview,reviewRequest} from '../scripts/salvage.mjs';
-import {cancelProject,completeProject} from '../scripts/advanced-crafting.mjs';
+import {learnFormula,cancelProject,completeProject} from '../scripts/advanced-crafting.mjs';
 const mod='pf2e-gestalt';
 const data={type:'armor',name:'Full Plate',system:{quantity:1,slug:'full-plate',price:{value:{gp:20}}}};
 function world(){
@@ -248,4 +248,59 @@ test('material efficiency reduces actual recipe debit once on native and advance
   await completeProject(actor,'p');
   assert.equal(actor.cash,2600);
   assert.equal(balanceOf(actor),0);
+});
+
+function study(outcome,qty=1){
+  const w=world(),{actor,flags,gm,settings,doc}=w;
+  game.user=gm;
+  Object.assign(settings,{craftResearch:true,craftReverseEngineering:true,salvageEnabled:false});
+  const uuid='Compendium.pf2e.equipment-srd.Item.abcdefghijklmnop';
+  const item=doc({...data,system:{...data.system,quantity:qty}});
+  item.sourceId=uuid;
+  actor.items.set(item.id,item);
+  globalThis.fromUuid=async id=>id===uuid?{uuid,type:'armor',name:data.name}:null;
+  actor.system={crafting:{formulas:[{uuid:'Item.old',batchSize:3}]}};
+  actor.update=async changes=>{
+    if(changes['system.crafting.formulas'])actor.system.crafting.formulas=changes['system.crafting.formulas'];
+    if(changes['flags.'+mod+'.craftProjects.designs'])flags.craftProjects.designs=changes['flags.'+mod+'.craftProjects.designs'];
+    return actor;
+  };
+  actor.skills.crafting.roll=()=>outcome===null?null:{degreeOfSuccess:outcome};
+  return {...w,item,uuid,run:()=>learnFormula(actor,item.id)};
+}
+for(const degree of [0,1,2,3])test('Reverse Engineering degree '+degree+' updates inventory and native formulas',async()=>{
+  const {actor,flags,item,uuid,run}=study(degree);
+  assert.equal(await run(),degree);
+  assert.equal(actor.items.has(item.id),degree===3);
+  assert.deepEqual(actor.system.crafting.formulas,[{uuid:'Item.old',batchSize:3},...(degree?[{uuid}]:[])]);
+  assert.deepEqual(flags.craftProjects.designs,degree?[uuid]:[]);
+  assert.equal(balanceOf(actor),[1000,0,2000,0][degree]);
+  const names=new Set([...actor.items.values()].map(i=>i.getFlag(mod,'materialName')));
+  if(degree===0)assert.deepEqual([...names],[GENERIC]);
+  if(degree===2)assert.ok(names.has('Steel Billet')&&names.has('Tanned Leather'));
+  assert.equal(actor.cash,3000);
+});
+test('study cancels safely, consumes one unit per roll and preserves existing formulas',async()=>{
+  const {actor,item,uuid,run}=study(null,3);
+  assert.equal(await run(),null);
+  assert.equal(item.quantity,3);
+  actor.skills.crafting.roll=()=>({degreeOfSuccess:1});
+  await run();await run();
+  assert.equal(item.quantity,1);
+  assert.equal(actor.system.crafting.formulas.filter(f=>f.uuid===uuid).length,1);
+});
+test('cancelled formula update restores studied item and removes returned materials',async()=>{
+  const {actor,item,run}=study(2);
+  actor.update=()=>false;
+  await assert.rejects(run(),/save cancelled/);
+  assert.ok(actor.items.has(item.id));
+  assert.equal(balanceOf(actor),0);
+});
+test('a custom item retains a durable world formula after destruction',async()=>{
+  const {item,actor,run}=study(1);
+  delete item.sourceId;
+  globalThis.Item={create:async d=>({...d,uuid:'Item.template'})};
+  await run();
+  assert.equal(actor.items.has(item.id),false);
+  assert.equal(actor.system.crafting.formulas.at(-1).uuid,'Item.template');
 });

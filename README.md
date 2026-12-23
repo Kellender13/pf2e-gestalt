@@ -1,5 +1,11 @@
 # PF2E Homebrew Rules
 
+## 1.10.1 — Verified crafting payments
+
+Crafting payments check the actual coin balance before granting an item. Ordinary Craft card payments, advanced projects, mixed credit purchases and material loss payments use verified deductions. When necessary, the module breaks larger coins and returns change.
+
+Spell templates needing spell selection retain PF2e’s native checkout. Existing purchases are unchanged.
+
 ## 1.10.0 — Reverse engineering
 
 The GM can select one inventory item in Advanced Crafting → Reverse engineer. Review the source and material returns before rolling. Learned formulas appear on the PF2e Crafting tab and in the project ledger.
@@ -106,7 +112,7 @@ Formerly PF2e Gestalt. The internal module ID (`pf2e-gestalt`), installation man
 
 Dual Class, Ancestry Paragon, Skill Paragon, and item-based relic management for Pathfinder Second Edition in Foundry VTT.
 
-Version **1.10.0**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
+Version **1.10.1**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
 
 ## Requirements
 
@@ -169,7 +175,7 @@ Add or remove **Companion** through the native item trait selector. Version 1.1.
 
 ### Critical Crafting Success: Half Price
 
-Optional GM world setting, off by default and independent of other variants. On a critical success using PF2e's paid **Craft** action, the chat card offers one payment button for the initial 50% materials cost. Clicking it uses PF2e's existing coin deduction and item creation path, including batch quantities and insufficient-funds checks. No additional crafting days or remaining payment are required. Normal successes, failures, free/daily crafting and repair are unchanged. This applies to newly created native paid crafting result cards; other modules' custom cards, old messages and rerolls that do not regenerate a crafting card are not retroactively recalculated. As with native crafting cards, click payment once.
+Optional GM world setting, off by default and independent of other variants. On a critical success using PF2e's paid **Craft** action, the chat card offers one payment button for the initial 50% materials cost. The module verifies ordinary coin payments before item creation, including batch quantities and insufficient-funds checks. No additional crafting days or remaining payment are required. Normal successes, failures, free/daily crafting and repair are unchanged. This applies to newly created native paid crafting result cards; other modules' custom cards, old messages and rerolls that do not regenerate a crafting card are not retroactively recalculated. As with native crafting cards, click payment once.
 
 ### Advanced Crafting (optional)
 

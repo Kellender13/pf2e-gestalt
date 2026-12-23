@@ -125,7 +125,7 @@ export function chapters(manifest,notes,buildings,materials){
     'Roll against the item-level DC. Failure resets fabrication hours. With material loss enabled, critical failure adds 2.5% of retail to the bill, even if abandoned. Select Pay loss with credit to settle it early or choose credit when cancelling. Success allows completion or optional extra work.',
     tip('Each extra eight hours removes five percentage points, down to 50% before the critical discount. The final price rounds up to a whole copper piece.'));
   chapter('payment','Crafting','Pay with materials and coins','gems',
-    'Choose Pay with coins to leave stock and credit untouched, even when Require Crafting Materials is on. The setting controls the material option on paid Craft cards and advanced projects.',
+    'Pay with coins leaves materials and credit untouched. The module checks the inventory balance after making change and before granting the item. If verification fails, check the coin stacks before retrying. The setting controls the material option on paid Craft cards and advanced projects.',
     h('1   Match inventory goods'),
     'The material requirement is half the listed price, capped at the amount due. Matching goods count toward the price. Generic Crafting Material covers any shortage at 1 cp per unit. The material option stops if required goods are missing. Backpacks and other containers on the character count. Separate actors and party stashes do not.',
     h('2   Review the remaining price'),

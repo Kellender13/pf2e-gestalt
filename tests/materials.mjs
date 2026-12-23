@@ -34,7 +34,7 @@ function world(){
     getFlag:(_,k)=>flags[k],setFlag:(_,k,v)=>flags[k]=structuredClone(v),cash:3000,
     createEmbeddedDocuments:async(_,rows)=>rows.map(r=>{const i=doc(r);items.set(i.id,i);return i;}),
     deleteEmbeddedDocuments:async(_,ids)=>ids.forEach(id=>items.delete(id)),
-    inventory:{coins:new Coins(),removeCoins:async c=>{actor.cash-=value(c);return true;},addCoins:async c=>actor.cash+=value(c)}};
+    inventory:{get currency(){return {copperValue:actor.cash};},coins:new Coins(),removeCoins:async c=>{actor.cash-=value(c);return true;},addCoins:async c=>actor.cash+=value(c)}};
   globalThis.fromUuid=async()=>actor;
   return {actor,flags,settings,player,gm,armor:doc(data),doc};
 }
@@ -183,8 +183,9 @@ test('untrained characters cannot start salvage or finish a pending request',asy
   await assert.rejects(reviewRequest({author:player,getFlag:(_,k)=>k==='salvageRequest'?{actor:actor.uuid,quote}:null},true),/Trained/);
   assert.ok(actor.items.has(armor.id));
 });
-test('strict Craft cards retain native coin handlers alongside both material options',()=>{
-  const {actor,settings}=world();
+test('strict Craft cards verify half and full coin payments alongside both material options',async()=>{
+  const {actor,settings,armor}=world();
+  globalThis.fromUuid=async()=>({...armor,isOfType:()=>true});
   settings.craftSalvage=false;
   const hooks={};
   globalThis.Hooks={on:(key,fn)=>{hooks[key]=fn;}};
@@ -192,15 +193,17 @@ test('strict Craft cards retain native coin handlers alongside both material opt
   registerCreditHooks();
   let paid=0;
   const buttons=[true,false].map(half=>({classList:{contains:()=>half},textContent:half?'10 gp':'20 gp',
-    onclick:()=>paid++,after(button){this.material=button;}}));
-  const card={querySelector:()=>null,querySelectorAll:()=>buttons};
+    addEventListener(_,fn){this.click=fn;},after(button){this.material=button;}}));
+  const card={dataset:{itemUuid:'armor'},querySelector:()=>null,querySelectorAll:()=>buttons};
   hooks.renderChatMessageHTML({actor,flags:{pf2e:{context:{options:['action:craft'],outcome:'success'}}}},{querySelectorAll:()=>[card]});
   for(const button of buttons){
     assert.match(button.textContent,/Pay with coins/);
     assert.match(button.material.textContent,/Use materials/);
-    button.onclick();
+    await button.click({preventDefault(){},stopImmediatePropagation(){paid++;}});
   }
   assert.equal(paid,2);
+  assert.equal(actor.cash,0);
+  assert.equal(actor.items.size,2);
 });
 test('native loss uses credit and coins once without producing an item',async()=>{
   const {actor,armor,flags}=world();
@@ -303,4 +306,43 @@ test('a custom item retains a durable world formula after destruction',async()=>
   await run();
   assert.equal(actor.items.has(item.id),false);
   assert.equal(actor.system.crafting.formulas.at(-1).uuid,'Item.template');
+});
+
+import {pay} from '../scripts/coin-payment.mjs';
+test('physical coins from multiple stacks are debited and platinum change returned exactly',async()=>{
+  const {actor}=world();
+  const rates={gp:100,sp:10,pp:1000,cp:1};
+  function add(unit,quantity){
+    const id=String(actor.items.size)+unit;
+    actor.items.set(id,{id,unit,quantity,isCurrency:true,system:{containerId:'bag'},
+      update(d){this.quantity=d['system.quantity'];},delete(){actor.items.delete(id);}});
+  }
+  actor.itemTypes={get treasure(){return [...actor.items.values()];}};
+  actor.inventory={get currency(){return {copperValue:actor.itemTypes.treasure.reduce((n,i)=>n+rates[i.unit]*i.quantity,0)};},
+    addCurrency:c=>{for(const key in c)if(c[key])add(key,c[key]);}};
+  add('sp',3);add('gp',2);add('pp',2);
+  await pay(actor,245);
+  assert.equal(actor.inventory.currency.copperValue,1985);
+  assert.equal(actor.items.get('2pp').quantity,1);
+  await assert.rejects(pay(actor,1986),/Insufficient/);
+  assert.equal(actor.inventory.currency.copperValue,1985);
+});
+test('an unchanged balance blocks the product and restores stored credit even on reported success',async()=>{
+  const {actor,armor,settings,flags}=world();
+  settings.requireMaterials=false;
+  flags.craftProjects.credit=400;
+  actor.inventory.removeCurrency=async()=>true;
+  await assert.rejects(payCard(actor,armor,1,true,1000,400),/balance did not decrease/);
+  assert.equal(actor.items.size,0);
+  assert.equal(flags.craftProjects.credit,400);
+  assert.equal(actor.cash,3000);
+});
+test('cancelled physical coin updates stop crafting without awarding a refund for an unpaid amount',async()=>{
+  const {actor,armor}=world();
+  const stack={id:'coin',unit:'gp',quantity:30,isCurrency:true,update:async()=>false};
+  actor.itemTypes={treasure:[stack]};
+  actor.items.set(stack.id,stack);
+  await assert.rejects(payCard(actor,armor,1,true,1000,0,null,null,true),/cancelled/);
+  assert.equal(actor.items.size,1);
+  assert.equal(actor.cash,3000);
 });

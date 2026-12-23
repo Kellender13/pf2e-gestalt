@@ -1,3 +1,4 @@
+import {pay,refund} from './coin-payment.mjs';
 import {materialPrice,stationEffects} from './workshops.mjs';
 import {tradeKind,unitCP} from './trade-materials.mjs';
 import {recipeFor} from './salvage.mjs';
@@ -159,8 +160,9 @@ export function creditSplit(total,balance,amount){
     throw Error('Check the amount against the current balance and price.');
   return {coins:total-amount,credit:amount,remaining:balance-amount};
 }
+const handlesCoins=()=>enabled('requireMaterials')||enabled('advancedCrafting')||enabled('criticalCrafting');
 async function exclusive(actor,task,materialPayment=false){
-  if((!active(actor)&&!(materialPayment&&enabled('requireMaterials')&&actor?.isOwner&&actor.type==='character'))||paymentLocks.has(actor.uuid))throw Error('Credit unavailable or payment in progress.');
+  if((!active(actor)&&!(materialPayment&&handlesCoins()&&actor?.isOwner&&actor.type==='character'))||paymentLocks.has(actor.uuid))throw Error('Credit unavailable or payment in progress.');
   paymentLocks.add(actor.uuid);
   try{return await task(read(actor));}finally{paymentLocks.delete(actor.uuid);}
 }
@@ -196,16 +198,21 @@ async function openBalance(actor){
   });
   if(data)await awardCredit(actor,Math.round(Number(data.value)*100),data.source,data.material);
 }
+function priceCoins(actor,item,qty){
+  const current=actor.inventory.currency?.constructor;
+  const Coins=current?.fromPrice?current:actor.inventory.coins.constructor;
+  return Coins.fromPrice(item.price,qty);
+}
 function craftPrice(actor,item,qty,half,room){
-  const price=actor.inventory.coins.constructor.fromPrice(item.price,qty);
+  const price=priceCoins(actor,item,qty);
   const value=(half?price.scale(0.5):price).copperValue;
   return room?.layout&&enabled('activeWorkshopChecks')?materialPrice(value,stationEffects(room,item)):value;
 }
-export async function payCard(actor,item,qty,half,total,amount,expected,room){
+export async function payCard(actor,item,qty,half,total,amount,expected,room,coinsOnly=false){
   return exclusive(actor,async s=>{
-    if((enabled('requireMaterials')&&total<1)||!Number.isSafeInteger(qty)||qty<1||(!amount&&!enabled('requireMaterials'))||craftPrice(actor,item,qty,half,room)!==total)throw Error('Reopen the card to check the price.');
+    if((enabled('requireMaterials')&&total<1)||!Number.isSafeInteger(qty)||qty<1||(!coinsOnly&&!amount&&!enabled('requireMaterials'))||craftPrice(actor,item,qty,half,room)!==total)throw Error('Reopen the card to check the price.');
     if(materialUnit(item))throw Error('Crafting currency cannot be manufactured.');
-    const bill=purchasePlan(actor,s,item,craftPrice(actor,item,qty,false,room),total,amount);
+    const bill=purchasePlan(actor,s,item,craftPrice(actor,item,qty,false,room),total,amount,coinsOnly);
     const plan=bill.plan;
     if(expected&&expected!==plan.key)throw Error('Credit changed. Review payment again.');
     const source=item.toObject();
@@ -225,7 +232,7 @@ export async function payCard(actor,item,qty,half,total,amount,expected,room){
     let charged=false,restore;
     try{
       if(bill.coins){
-        charged=await actor.inventory.removeCoins({cp:bill.coins},{byValue:true});
+        charged=await pay(actor,bill.coins);
         if(!charged)throw Error('Insufficient coins.');
       }
       restore=await consumeStock(actor,plan);
@@ -233,7 +240,7 @@ export async function payCard(actor,item,qty,half,total,amount,expected,room){
       if(!created?.length)throw Error('Item creation failed.');
     }catch(error){
       if(restore)await restore();
-      if(charged)await actor.inventory.addCoins({gp:Math.floor(bill.coins/100),sp:Math.floor(bill.coins%100/10),cp:bill.coins%10});
+      if(charged)await refund(actor,bill.coins);
       if(changed){
         const current=read(actor);
         current.credit=prior;
@@ -263,7 +270,7 @@ export async function reviewLoss(actor,item,total,{projectId,messageId,coinsOnly
     let charged=false,restore;
     try{
       if(bill.coins){
-        charged=await actor.inventory.removeCoins({cp:bill.coins},{byValue:true});
+        charged=await pay(actor,bill.coins);
         if(!charged)throw Error('Insufficient coins.');
       }
       restore=await consumeStock(actor,bill.plan);
@@ -275,7 +282,7 @@ export async function reviewLoss(actor,item,total,{projectId,messageId,coinsOnly
       if(live.credit!==s.credit||(project&&live.projects.find(p=>p.id===projectId)?.loss!==0)||(messageId&&!live.paidLosses?.includes(messageId)))throw Error('Loss payment could not be saved.');
     }catch(e){
       if(restore)await restore();
-      if(charged)await actor.inventory.addCoins({cp:bill.coins});
+      if(charged)await refund(actor,bill.coins);
       throw e;
     }
     await receipt(actor,item.name,'Crafting loss paid · Credit '+gp(bill.credit)+' · Coins '+gp(bill.coins));
@@ -299,7 +306,7 @@ function lossButtons(actor,card,messageId){
         const qty=Number(card.dataset.craftingQuantity||1);
         if(!item?.isOfType?.('physical')||!Number.isSafeInteger(qty)||qty<1)throw Error('Invalid crafting target.');
         // Mirror PF2e's two rounding steps for the native lost-materials action.
-        const total=actor.inventory.coins.constructor.fromPrice(item.price,qty).scale(.5).scale(.1).copperValue;
+        const total=priceCoins(actor,item,qty).scale(.5).scale(.1).copperValue;
         await reviewLoss(actor,item,total,{messageId,coinsOnly});
       }catch(e){report(e);}
       finally{refresh();}
@@ -361,6 +368,33 @@ export function mountCraftingCredit(actor,root){
   action.textContent=game.user.isGM?'Manage credit':'View materials';
   action.onclick=event=>{event.stopPropagation();openBalance(actor).catch(report);};
 }
+// Capture the ordinary payment once, before PF2e delegates the click to the chat log.
+// Spell templates still need PF2e's spell-selection workflow.
+const boundCoins=new WeakSet();
+function bindCoins(actor,card,native,half){
+  if(boundCoins.has(native))return;
+  boundCoins.add(native);
+  let passthrough=false;
+  native.addEventListener?.('click',async event=>{
+    if(passthrough)return;
+    event.preventDefault();event.stopImmediatePropagation();
+    if(native.disabled)return;
+    const buttons=[...card.querySelectorAll('button:not(:disabled)')];
+    buttons.forEach(b=>b.disabled=true);
+    try{
+      const item=await fromUuid(card.dataset.itemUuid),qty=Number(card.dataset.craftingQuantity||1);
+      if(!item?.isOfType?.('physical')||item.isCurrency||!Number.isSafeInteger(qty)||qty<1)throw Error('Invalid crafting target.');
+      if(['wand','scroll'].includes(item.system.category)&&!item.system.spell){
+        native.disabled=false;passthrough=true;
+        try{native.click();}finally{passthrough=false;}
+        return;
+      }
+      const price=craftPrice(actor,item,qty,half);
+      await payCard(actor,item,qty,half,price,0,undefined,undefined,true);
+    }catch(e){report(e);}
+    finally{buttons.forEach(b=>b.disabled=false);}
+  },true);
+}
 export function registerCreditHooks(){
   for(const hook of ['renderActorSheet','renderActorSheetPF2e','renderCharacterSheetPF2e'])Hooks.on(hook,(sheet,element)=>{
     const root=element instanceof HTMLElement?element:element?.[0],actor=sheet.actor??sheet.document;
@@ -380,12 +414,14 @@ export function registerCreditHooks(){
       for(const card of root.querySelectorAll('[data-crafting-result][data-item-uuid]'))lossButtons(actor,card,message.id);
       return;
     }
-    if((!active(actor)&&!(enabled('requireMaterials')&&actor?.type==='character'&&actor.isOwner))||!ctx?.options?.includes('action:craft')||!['success','criticalSuccess'].includes(ctx.outcome))return;
+    if((!active(actor)&&!(handlesCoins()&&actor?.type==='character'&&actor.isOwner))||!ctx?.options?.includes('action:craft')||!['success','criticalSuccess'].includes(ctx.outcome))return;
     for(const card of root.querySelectorAll('[data-crafting-result][data-item-uuid]')){
       if(card.querySelector('.gestalt-credit-pay'))continue;
       for(const native of card.querySelectorAll('button[data-action="pay-crafting-costs"]:is(.full,.materials)')){
         if(native.disabled)continue;
         const half=native.classList.contains('materials');
+        bindCoins(actor,card,native,half);
+        if(!active(actor)&&!enabled('requireMaterials'))continue;
         const button=document.createElement('button');
         button.className='gestalt-credit-pay';button.type='button';
         button.textContent=(half?'Materials':'Full price')+' · Apply credit';

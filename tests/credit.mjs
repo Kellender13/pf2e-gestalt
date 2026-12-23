@@ -10,7 +10,7 @@ class Coins{static fromPrice(price,q){return {copperValue:price*q,scale:n=>({cop
 const actor={uuid:'a',isOwner:true,type:'character',level:2,skills:{crafting:{rank:1,roll:()=>({degreeOfSuccess:2})}},
  getFlag:(_,key)=>flags[key],setFlag:async(_,key,v)=>flags[key]=structuredClone(v),
  update:async changes=>{for(const [key,v] of Object.entries(changes))flags[key.split('.').at(-1)]=structuredClone(v);return actor;},
- inventory:{coins:new Coins(),removeCoins:async({cp=0,sp=0,gp=0})=>{const n=cp+10*sp+100*gp;if(coins<n)return false;coins-=n;return true;},
+ inventory:{get currency(){return {copperValue:coins};},coins:new Coins(),removeCoins:async({cp=0,sp=0,gp=0})=>{const n=cp+10*sp+100*gp;if(coins<n)return false;coins-=n;return true;},
  addCoins:async({cp,sp,gp})=>coins+=cp+10*sp+100*gp},
  createEmbeddedDocuments:async()=>fail?[]:[{id:'new'}]};
 const item={type:'weapon',name:'Sword',price:100,toObject:()=>({system:{}})};

@@ -1,3 +1,4 @@
+import {pay,refund} from './coin-payment.mjs';
 import {GENERIC,portions,describeParts,sources,grantStock} from './materials.mjs';
 import {recipeFor} from './salvage.mjs';
 import {materialPrice,stationEffects,stationSummary,facilities,openWorkshops} from './workshops.mjs';
@@ -97,14 +98,6 @@ function checkItem(actor,item) {
   if(item.isCurrency||item.system?.stackGroup==='coins'||item.system?.temporary)throw Error('Currency and temporary items cannot be crafted or salvaged.');
   if(rank<(level>=16?4:level>=9?3:1))throw Error('Crafting proficiency is too low for the item level.');
   return {rank,level};
-}
-async function pay(actor,cp) {
-  if(cp<=0)return;
-  const coins={gp:Math.floor(cp/100),sp:Math.floor(cp%100/10),cp:cp%10};
-  if(!await actor.inventory.removeCoins(coins,{byValue:true}))throw Error('Insufficient coins.');
-}
-async function refund(actor,cp) {
-  if(cp>0)await actor.inventory.addCoins({gp:Math.floor(cp/100),sp:Math.floor(cp%100/10),cp:cp%10});
 }
 function projectDetails(p,research=false){
   if(!enabled('workshopDetails')||!enabled('craftWorkshops')||!p?.city)return '';

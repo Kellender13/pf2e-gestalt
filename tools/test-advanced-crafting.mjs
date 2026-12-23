@@ -33,7 +33,7 @@ test('complete paid project through native roll, persistent hours and coin debit
   globalThis.fromUuid=async()=>({type:'equipment',name:'Test',level:1,system:source.system,price:{value:{gp:1000}},toObject:()=>JSON.parse(JSON.stringify(source))});
   const actor={uuid:'Actor.test',type:'character',isOwner:true,level:1,itemTypes:{class:[]},skills:{crafting:{rank:1,check:{roll:async()=>({degreeOfSuccess:3})}}},
     getFlag:()=>state,setFlag:async(_id,_key,s)=>{state=JSON.parse(JSON.stringify(s));},
-    inventory:{removeCoins:async(c)=>{const cost=c.gp*100+c.sp*10+c.cp;if(cost>balance)return false;balance-=cost;return true;}},
+    inventory:{get currency(){return {copperValue:balance};},removeCoins:async(c)=>{const cost=c.gp*100+c.sp*10+c.cp;if(cost>balance)return false;balance-=cost;return true;}},
     createEmbeddedDocuments:async(_type,items)=>{creations++;assert.equal(items[0].flags['pf2e-gestalt'].crafted.paid,35000);return [{id:'created'}];}};
   const p=await startProject(actor,{uuid:'Item.source',formula:true});
   await assert.rejects(checkProject(actor,p.id),/hours/);

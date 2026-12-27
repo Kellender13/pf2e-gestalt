@@ -142,6 +142,14 @@ export function chapters(manifest,notes,buildings,materials){
     h('Optional GM approval'),
     'Enable Require GM Approval for Salvage. The player sends a whispered request. The active GM checks the item, then chooses Approve and roll or Decline. The roll uses the character’s Crafting statistic. Changed details require a new preview.',
     tip('Recover Inventory Materials adds to matching stacks, including those in bags. Each remainder rounds up to a whole unit. The receipt shows actual returns.'));
+  chapter('components','Crafting','Recover and attach runes and ingots','tools',
+    h('What survives salvage'),
+    'Each resolved Salvage roll returns all installed runes and one ingot for each special-material item, even on a critical failure. The ingot retains the material and grade. Temporary effects are excluded. Canceling the roll returns nothing and keeps the item.',
+    'The roll applies to the base item price, capped by recorded crafting cost. Specific magic items with built-in components have no separate base payout. Components stack in inventory and carry no resale or credit value.',
+    h('Install a component'),
+    'Under Companions & Equipment, Attach Runes and Ingots defaults on. Open one identified weapon, suit of armor or shield. On Details, select a Rune or ingot, click Attach and confirm. This uses one unit. Split target stacks first.',
+    'Install potency before adding property runes. Occupied slots, duplicate runes, specific magic targets and incompatible grades are excluded. Recognized PF2e inventory runes and ingots also work. Ungraded standard ingots use standard grade.',
+    tip('Example — Salvaging a +1 striking silver sword returns a weapon potency rune, a striking rune and a silver ingot. Attach them individually to compatible equipment.'));
   chapter('recipes','Crafting','Read and customize a recipe','tools',
     'Open Crafting → Material recipes. Search by item or ingredient and enter a quantity. The database reads the installed standard equipment pack. Right-click owned gear to check its specific recipe, including its recorded cost.',
     h('Shares of material value'),

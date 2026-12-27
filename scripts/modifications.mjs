@@ -1,3 +1,4 @@
+import {attach,planAttachment} from './attachments.mjs';
 import { MODULE_ID } from './constants.mjs';
 import { settingActive } from './settings.mjs';
 import { registerLibWrapper } from './util.mjs';
@@ -262,7 +263,8 @@ export async function renderMods(sheet, element) {
   if (!canEdit(h) || sheet.isEditable === false) return;
   const gear = settingActive('itemModifications'),
     invent = settingActive('inventorModifications') && innovation(h);
-  if (!gear && !invent) return;
+  const components = settingActive('attachComponents');
+  if (!gear && !invent && !components) return;
   const root = element instanceof HTMLElement ? element : element?.[0];
   const tab = root?.querySelector('.tab[data-tab="details"],section[data-tab="details"]');
   if (!tab || tab.querySelector('.hbr-mods')) return;
@@ -270,11 +272,33 @@ export async function renderMods(sheet, element) {
   panel.className = 'hbr-mods';
   panel.innerHTML = '<legend>Modifications</legend><p>Drop a modification here or choose one below.</p>';
   tab.prepend(panel);
-  bindDrops(panel, h.actor, h);
+  if (gear || invent) bindDrops(panel, h.actor, h);
+  else panel.innerHTML = '<legend>Runes and ingots</legend>';
   if (gear) equipment(panel, h);
   if (invent) {
     row(panel, 'Inventor innovation');
     await inventor(panel, h);
+  }
+  if (components) {
+    const data = await sheet.getData();
+    const available = items(h).filter(i => planAttachment(h, i, data));
+    if (!available.length) {
+      row(panel, 'No compatible runes or ingots for open slots. Check potency, grade and existing upgrades.');
+      return;
+    }
+    const line = row(panel, 'Rune or ingot');
+    const select = document.createElement('select');
+    for (const i of available) select.add(Object.assign(document.createElement('option'), {
+      textContent: i.name + ' × ' + i.quantity, value: i.id,
+    }));
+    line.append(select);
+    button(line, 'Attach', async () => {
+      const part = h.actor.items.get(select.value);
+      if (part && await confirm('Attach component', 'Use one ' + part.name + ' on ' + h.name + '?')) {
+        await attach(h, part.id, sheet);
+        sheet.render(false);
+      }
+    });
   }
 }
 export function registerMods() {

@@ -464,3 +464,66 @@ test('Kris salvage reuses the same trade good across rolls',async()=>{
     assert.equal(stacks[0].quantity,n*12);
   }
 });
+
+import {attach,installed,planAttachment,componentItems} from '../scripts/attachments.mjs';
+const runeData={runeTypes:{potency:{1:{}},striking:{1:{}},property:[{slug:'flaming',name:'Flaming'}]},
+  propertyRuneSlots:[{}],preciousMaterials:{materials:[{value:'{"type":"silver","grade":"high"}'}]}};
+test('salvage preserves actual components even on critical failure, excludes inflated price and transient runes',async()=>{
+  const {actor,doc}=world();
+  const item=doc({type:'weapon',name:'Sword',system:{quantity:2,price:{value:{gp:2}},
+    runes:{potency:1,striking:1,property:['flaming']},material:{type:'silver',grade:'high'}}});
+  item._source=item.toObject();
+  item.price={value:{gp:3000}};
+  item.system.runes.property.push('frost');
+  actor.items.set(item.id,item);
+  actor.skills.crafting.roll=()=>({degreeOfSuccess:0});
+  assert.deepEqual(salvagePreview(actor,item.id,1).values,[0,100,150,200]);
+  for(let i=1;i<=2;i++){
+    assert.equal(await salvage(actor,item.id,1),0);
+    const goods=[...actor.items.values()].filter(i=>i.type==='equipment');
+    assert.equal(goods.length,4);
+    assert.ok(goods.every(g=>g.quantity===i));
+    assert.ok(goods.some(g=>g.name==='Silver Ingot (High Grade)'));
+    assert.equal(balanceOf(actor),0);
+  }
+});
+test('attach recovered components, preserve occupied slots, undo rejected payment',async()=>{
+  const {actor,doc}=world();
+  const h=doc({type:'weapon',name:'Axe',system:{quantity:1,runes:{potency:0,striking:0,property:[]},material:{type:null,grade:null}}});
+  h.actor=actor;h.isOwner=true;actor.items.set(h.id,h);
+  h.update=changes=>{
+    for(const [path,v] of Object.entries(changes)){
+      const keys=path.split('.'),last=keys.pop();
+      keys.reduce((o,k)=>o[k],h)[last]=v;
+    }
+  };
+  const sheet={getData:()=>runeData};
+  const [potency,prop,ingot]=await actor.createEmbeddedDocuments('Item',componentItems([
+    {kind:'potency',host:'weapon',value:1},{kind:'property',host:'weapon',value:'flaming'},
+    {kind:'ingot',value:'silver',grade:'high'}],2));
+  assert.equal(planAttachment(h,prop,{...runeData,propertyRuneSlots:[]}),null);
+  const update=potency.update;potency.update=()=>false;
+  await assert.rejects(attach(h,potency.id,sheet),/cancelled/);
+  assert.equal(h.system.runes.potency,0);
+  potency.update=update;
+  for(const i of [potency,prop,ingot]){
+    await attach(h,i.id,sheet);
+    assert.equal(i.quantity,1);
+    assert.equal(planAttachment(h,i,runeData),null);
+  }
+  assert.equal(h.system.material.grade,'high');
+  assert.deepEqual(h.system.runes.property,['flaming']);
+  assert.equal(installed(h).length,3);
+});
+test('native etched runes, ingots and integrated shield weapon',()=>{
+  const {doc}=world();
+  const h=doc({type:'weapon',system:{quantity:1,runes:{potency:0,property:[]}}});
+  const rune=doc({type:'equipment',name:'Flaming',system:{usage:{value:'etched-onto-a-weapon'},quantity:1}});
+  assert.deepEqual(planAttachment(h,rune,runeData).after,['flaming']);
+  rune.name='Weapon Potency (+1)';
+  assert.equal(planAttachment(h,rune,runeData).after,1);
+  rune.name='Silver Ingot (High Grade)';
+  assert.equal(planAttachment(h,rune,runeData).after.grade,'high');
+  const shield={type:'shield',system:{runes:{reinforcing:2},traits:{integrated:{runes:{potency:1,property:['flaming']}}}}};
+  assert.deepEqual(installed(shield).map(p=>p.kind),['reinforcing','potency','property']);
+});

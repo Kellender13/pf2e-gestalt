@@ -14,6 +14,7 @@ export const SETTINGS_GROUPS=[
     b('skillCounter','Skill Budget Helper','Display an advisory skill budget on character sheets.',true)
   ]},
   {title:'Companions & Equipment',entries:[
+    b('attachComponents','Attach Runes and Ingots','Offer compatible inventory components on the Details tab of weapons, armor and shields.',true),
     b('itemModifications','Equipment Modifications','Install compatible adjustments and attachments from inventory on the Details tab of weapons, armor and shields.'),
     b('inventorModifications','Inventor Modifications','Manage available class modifications on the Details tab of a linked weapon or armor innovation.'),
     b('companionItems','Enhanced Companion Equipment','Allow native Companion traits and eligible equipped items to bypass companion item-bonus suppression.'),

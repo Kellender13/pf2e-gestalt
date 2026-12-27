@@ -1,3 +1,4 @@
+import {installed,componentItems,componentName,sameComponent} from './attachments.mjs';
 import {unitCP,tradeIndex,useTrade,tradePack} from './trade-materials.mjs';
 import {catalog as materials,composition,canonical,portions,requirement,describeParts,sources,grantStock} from './materials.mjs';
 import {stationEffects,facilities} from './workshops.mjs';
@@ -31,6 +32,12 @@ async function locked(actor,fn) {
   if(locks.has(actor.uuid))throw Error('A salvage operation is already running.');
   locks.add(actor.uuid);try{return await fn(getState(actor));}finally{locks.delete(actor.uuid);}
 }
+function baseGear(item){
+  const source=item._source??item.toObject();
+  const s=source.system;
+  return {type:item.type,slug:s.slug,name:source.name,sourceId:item.sourceId,
+    system:{...s,price:item.isSpecific||s.specific?{value:{}}:s.price,material:{},runes:{}}};
+}
 function priceCP(item,quantity=1) {
   const price=item.price??item.system.price;
   const v=price?.value??price;
@@ -40,6 +47,7 @@ function priceCP(item,quantity=1) {
   return Math.ceil(cp*quantity/per);
 }
 function checkItem(actor,item) {
+  if(item.getFlag?.(MODULE_ID,'attachment'))throw Error('Attach this recovered component to equipment.');
   if(materialUnit(item))throw Error('This material is already crafting currency.');
   const rank=rankOf(actor),level=Number(item.level??item.system?.level?.value);
   if(item.isIdentified===false&&!game.user.isGM)throw Error('Identify this item before salvaging it.');
@@ -60,7 +68,7 @@ async function roll(actor,dc,label,bonus=0) {
 const outcomes=['Critical failure','Failure','Success','Critical success'];
 const recipes=()=>game.settings.get(MODULE_ID,'salvageRecipes').entries;
 const packId='pf2e.equipment-srd';
-const eligible=i=>physicalTypes.includes(i.type)&&!i.isCurrency&&!materialUnit(i)&&!i.system?.temporary&&i.system?.stackGroup!=='coins';
+const eligible=i=>!i.getFlag?.(MODULE_ID,"attachment")&&physicalTypes.includes(i.type)&&!i.isCurrency&&!materialUnit(i)&&!i.system?.temporary&&i.system?.stackGroup!=='coins';
 const keyFor=i=>i._stats?.compendiumSource||i.sourceId||(i.uuid?.startsWith('Compendium.')&&i.uuid)||i.type+':'+(i.slug||i.system?.slug||(i.name??'').toLowerCase());
 
 // Homebrew proportions split a single payout. Each pair is primary, secondary.
@@ -194,10 +202,11 @@ export function salvagePreview(actor,itemId,quantity,location="") {
     const stock=Number(item.quantity??1), q=quantity??stock;
     if(!Number.isSafeInteger(stock)||!Number.isSafeInteger(q)||q<1||q>stock||DC[level]===undefined)
       throw Error('Check the item level and choose a whole quantity within the stack.');
-    const cp=priceCP(item,q), crafted=item.getFlag(MODULE_ID,'crafted');
+    const recovered=installed(item),base=recovered.length?baseGear(item):item;
+    const cp=priceCP(base,q), crafted=item.getFlag(MODULE_ID,'crafted');
     const paid=crafted?Math.floor(crafted.paid*q/crafted.quantity):null;
     if(paid!==null&&(!Number.isSafeInteger(paid)||paid<0))throw Error('Invalid recorded crafting cost.');
-    const {material,secondary,rates:baseRates,mix}=recipeFor(item);
+    const {material,secondary,rates:baseRates,mix}=recipeFor(base,keyFor(item));
     let rates=baseRates;
     validateRates(rates);
     const basis=Math.min(cp,paid??cp);
@@ -210,13 +219,14 @@ export function salvagePreview(actor,itemId,quantity,location="") {
     }
     if(location&&!bonus)throw Error('Reclamation Station unavailable.');
     const physical=enabled('inventorySalvage')||enabled('physicalCredit');
-    return {physical,...(mix?{mix}:{}),location,bonus,asCredit:!physical&&enabled("craftSalvage"),itemId,name:item.name,stock,q,dc:DC[level],material,secondary,rates,values:rates.map(n=>Math.floor(basis*n/100))};
+    return {physical,...(recovered.length?{recovered}:{}),...(mix?{mix}:{}),location,bonus,asCredit:!physical&&enabled("craftSalvage"),itemId,name:item.name,stock,q,dc:DC[level],material,secondary,rates,values:rates.map(n=>Math.floor(basis*n/100))};
 }
 
 function recoveredUnit(row){
   return row.flags?.[MODULE_ID]?.materialCP??unitCP(row.system.price);
 }
 function matchesStock(item,row){
+  if(row.flags?.[MODULE_ID]?.attachment)return sameComponent(item,row);
   if(item.type!=='treasure'||item.isCurrency||item.system?.temporary||item.system?.stackGroup==='coins'||
     item.name!==row.name||materialUnit(item)!==recoveredUnit(row))return false;
   if(row.flags?.[MODULE_ID]?.materialCP){
@@ -265,6 +275,7 @@ export async function salvage(actor,itemId,quantity,preview) {
     verify();
     const base=quote.values[outcome],left=quote.stock-quote.q;
     const output=quote.physical?await sources(portions(quote,base),true,{whole:true}):[];
+    const extras=componentItems(quote.recovered??[],quote.q);
     const value=quote.physical?output.reduce((sum,row)=>sum+recoveredUnit(row)*row.system.quantity,0):base;
     if(!Number.isSafeInteger(s.credit+value))throw Error('Invalid credit balance.');
     const ledger=quote.asCredit?clone(actor.getFlag(MODULE_ID,'craftProjects')??{credit:0,projects:[],designs:[]}):null;
@@ -287,7 +298,7 @@ export async function salvage(actor,itemId,quantity,preview) {
     s.salvageHistory=[...(s.salvageHistory??[]),{...quote,outcome,value,date:new Date().toISOString()}].slice(-100);
     let undo;
     try {
-      if(output.length)undo=await grantSalvage(actor,output);
+      if(output.length||extras.length)undo=await grantSalvage(actor,[...output,...extras]);
       if(ledger){
         if(!await actor.update({['flags.'+MODULE_ID+'.craftProjects']:ledger,['flags.'+MODULE_ID+'.salvageLedger']:s}))throw Error('Credit update cancelled.');
       }else if(await save(actor,s)===false)throw Error('Salvage record cancelled.');
@@ -300,6 +311,7 @@ export async function salvage(actor,itemId,quantity,preview) {
       }
       throw error;
     }
+    if(extras.length)await receipt(actor,'Recovered intact',extras.map(row=>row.system.quantity+' × '+row.name).join(', '));
     if(quote.physical){
       const goods=output.map(row=>row.system.quantity+' × '+row.name).join(', ')||'None';
       await receipt(actor,'Salvage · '+quote.q+' × '+quote.name,outcomes[outcome]+' · Recovered '+goods+' · '+value+' cp');
@@ -348,7 +360,8 @@ function salvageStations(){
   return rooms.filter(r=>r.layout&&effects(r).salvage);
 }
 function resultTable(p){
-  return (p.physical?'<p>Base values before rounding each material up to a whole unit.</p>':'')+'<table>'+outcomes.map((label,i)=>{
+  const intact=p.recovered?.length?'<p>Returned intact on every result: '+p.recovered.map(r=>p.q+' × '+esc(componentName(r))).join(', ')+'</p>':'';
+  return intact+(p.physical?'<p>Base values before rounding each material up to a whole unit.</p>':'')+'<table>'+outcomes.map((label,i)=>{
     const cp=p.values[i];
     const details=p.physical?describeParts(portions(p,cp)):p.asCredit?'Credit':describeParts(split(p,cp));
     return '<tr><td>'+label+(p.rates?' ('+p.rates[i]+'%)':'')+'</td><td>'+cp+' cp · '+esc(details)+'</td></tr>';
@@ -413,7 +426,9 @@ export async function reviewRequest(message,approve){
 async function viewRecipe(item,qty=1){
   const recipe=recipeFor(item),price=priceCP(item,qty);
   const paid=item.getFlag?.(MODULE_ID,'crafted');
-  const basis=paid?Math.min(price,Math.floor(paid.paid*qty/paid.quantity)):price;
+  const recovered=installed(item),base=recovered.length?baseGear(item):item;
+  const basePrice=priceCP(base,qty);
+  const basis=paid?Math.min(basePrice,Math.floor(paid.paid*qty/paid.quantity)):basePrice;
   const needs=portions(recipe,requirement(price));
   const index=Array.from((await game.packs.get(MODULE_ID+'.crafting-materials')?.getIndex())?.values()??[]);
   const rows=needs.map(({name,cp})=>{
@@ -421,7 +436,7 @@ async function viewRecipe(item,qty=1){
     return '<tr><td>'+(icon?'<img width="30" height="30" src="'+esc(icon)+'" />':'')+'</td><td>'+esc(name)+'</td><td>'+cp+' cp</td></tr>';
   }).join('');
   await ask(item.name+' · '+qty,'<p>Crafting materials · '+requirement(price)+' cp</p><table>'+rows+'</table>'+
-    '<p>Salvage by result</p>'+resultTable({physical:true,values:recipe.rates.map(n=>Math.floor(basis*n/100))}),[['close','Close']]);
+    '<p>Salvage by result</p>'+resultTable({...recipeFor(base,keyFor(item)),recovered,q:qty,physical:true,values:recipe.rates.map(n=>Math.floor(basis*n/100))}),[['close','Close']]);
 }
 async function browse(actor){
   const a=await ask('Material recipes',input('search','Search item or material')+'<p>Leave blank for all standard equipment.</p>',

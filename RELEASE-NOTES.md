@@ -1,5 +1,5 @@
-# PF2E Homebrew Rules 1.12.0
+# PF2E Homebrew Rules 1.12.1
 
-Salvage returns installed runes and one matching ingot per special-material item on every resolved roll. Ordinary recovery uses the underlying base price. Recovered components stack separately from crafting credit and have no resale value.
+Salvage now returns PF2e Equipment compendium runes with their original names, images, descriptions and prices. If a rune cannot be matched, salvage stops before rolling.
 
-Open a single weapon, shield or suit of armor → Details → Rune or ingot. Choose a compatible component and click Attach. Install potency before property runes. Companions & Equipment → Attach Runes and Ingots defaults on.
+For existing v1.12.0 placeholders, open a single weapon, suit of armor or shield on the character. Under Details, select Repair salvaged runes and confirm. This preserves stack quantities and containers. Renamed placeholders are skipped.

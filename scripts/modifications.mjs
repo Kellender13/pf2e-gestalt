@@ -1,4 +1,4 @@
-import {attach,planAttachment} from './attachments.mjs';
+import {attach,planAttachment,oldRune,repairRunes} from './attachments.mjs';
 import { MODULE_ID } from './constants.mjs';
 import { settingActive } from './settings.mjs';
 import { registerLibWrapper } from './util.mjs';
@@ -280,6 +280,14 @@ export async function renderMods(sheet, element) {
     await inventor(panel, h);
   }
   if (components) {
+    if (items(h).some(oldRune)) {
+      button(panel, 'Repair salvaged runes', async () => {
+        if (!await confirm('Repair salvaged runes', 'Convert this character’s original placeholder runes to PF2e Equipment entries? Quantities and containers stay the same.')) return;
+        const count = await repairRunes(h.actor);
+        ui.notifications.info('Updated ' + count + ' rune stacks.');
+        sheet.render(false);
+      });
+    }
     const data = await sheet.getData();
     const available = items(h).filter(i => planAttachment(h, i, data));
     if (!available.length) {

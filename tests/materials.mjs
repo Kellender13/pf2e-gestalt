@@ -20,6 +20,14 @@ function world(){
       update(update){this.quantity=s.system.quantity=update['system.quantity'];},
       delete(){items.delete(this.id);}};
   }
+  const runes=[
+    ['DKWuJb2rSgiotOG7','Weapon Potency (+1)','weapon-potency-1',35],
+    ['DxCuJKynlnMQZHgp','Striking','striking',65],
+    ['flaming123456789','Flaming','flaming',500],
+    ['RSZwUlCzUX7Nb4UA','Flaming (Greater)','flaming-greater',6500]
+  ].map(([_id,name,slug,gp])=>({_id,name,img:slug+'.webp',type:'equipment',
+    system:{quantity:1,slug,usage:{value:'etched-onto-a-weapon'},price:{value:{gp}},description:{value:name}}}));
+  packs.set('pf2e.equipment-srd',{getIndex:()=>runes,getDocument:id=>Object.assign(doc(runes.find(i=>i._id===id)),{uuid:'Compendium.pf2e.equipment-srd.Item.'+id})});
   packs.set(mod+'.crafting-materials',{getIndex:()=>Object.keys(catalog).map(name=>({name,_id:name})),
     getDocument:name=>doc({name,type:'treasure',flags:{[mod]:{materialCP:catalog[name]}},system:{quantity:1,description:{},price:{value:{cp:catalog[name]}}}})});
   const player={id:'p',isGM:false},gm={isGM:true,id:'gm'};
@@ -465,7 +473,7 @@ test('Kris salvage reuses the same trade good across rolls',async()=>{
   }
 });
 
-import {attach,installed,planAttachment,componentItems} from '../scripts/attachments.mjs';
+import {attach,installed,planAttachment,componentItems,repairRunes,oldRune} from '../scripts/attachments.mjs';
 const runeData={runeTypes:{potency:{1:{}},striking:{1:{}},property:[{slug:'flaming',name:'Flaming'}]},
   propertyRuneSlots:[{}],preciousMaterials:{materials:[{value:'{"type":"silver","grade":"high"}'}]}};
 test('salvage preserves actual components even on critical failure, excludes inflated price and transient runes',async()=>{
@@ -482,6 +490,10 @@ test('salvage preserves actual components even on critical failure, excludes inf
     assert.equal(await salvage(actor,item.id,1),0);
     const goods=[...actor.items.values()].filter(i=>i.type==='equipment');
     assert.equal(goods.length,4);
+    assert.deepEqual(goods.slice(0,3).map(i=>i.name),['Weapon Potency (+1)','Striking','Flaming']);
+    assert.equal(goods[1].img,'striking.webp');
+    assert.equal(goods[1].system.price.value.gp,65);
+    assert.equal(goods[1]._stats.compendiumSource,'Compendium.pf2e.equipment-srd.Item.DxCuJKynlnMQZHgp');
     assert.ok(goods.every(g=>g.quantity===i));
     assert.ok(goods.some(g=>g.name==='Silver Ingot (High Grade)'));
     assert.equal(balanceOf(actor),0);
@@ -498,7 +510,7 @@ test('attach recovered components, preserve occupied slots, undo rejected paymen
     }
   };
   const sheet={getData:()=>runeData};
-  const [potency,prop,ingot]=await actor.createEmbeddedDocuments('Item',componentItems([
+  const [potency,prop,ingot]=await actor.createEmbeddedDocuments('Item',await componentItems([
     {kind:'potency',host:'weapon',value:1},{kind:'property',host:'weapon',value:'flaming'},
     {kind:'ingot',value:'silver',grade:'high'}],2));
   assert.equal(planAttachment(h,prop,{...runeData,propertyRuneSlots:[]}),null);
@@ -526,4 +538,31 @@ test('native etched runes, ingots and integrated shield weapon',()=>{
   assert.equal(planAttachment(h,rune,runeData).after.grade,'high');
   const shield={type:'shield',system:{runes:{reinforcing:2},traits:{integrated:{runes:{potency:1,property:['flaming']}}}}};
   assert.deepEqual(installed(shield).map(p=>p.kind),['reinforcing','potency','property']);
+});
+
+test('missing rune cancels before the check or inventory changes, ranked properties use the correct entry',async()=>{
+  const {actor,doc}=world();
+  const [greater]=await componentItems([{kind:'property',value:'greaterFlaming',host:'weapon'}],1);
+  assert.equal(greater.name,'Flaming (Greater)');
+  const sword=doc({type:'weapon',name:'Sword',system:{quantity:1,price:{value:{gp:1}},runes:{property:['customRune']}}});
+  actor.items.set(sword.id,sword);
+  actor.skills.crafting.roll=()=>assert.fail('rolled without resolving rune');
+  await assert.rejects(salvage(actor,sword.id,1),/No unique/);
+  assert.equal(actor.items.get(sword.id),sword);
+});
+test('repair preserves container and quantity and runs only once',async()=>{
+  const {actor,doc}=world();
+  const legacy=doc({type:'equipment',name:'Striking Rune (Weapon)',system:{quantity:3,containerId:'bag',usage:{value:'held-in-one-hand'}},
+    flags:{[mod]:{attachment:{kind:'striking',value:1,host:'weapon'}}}});
+  actor.items.set(legacy.id,legacy);
+  actor.updateEmbeddedDocuments=(_,updates)=>{
+    for(const u of updates)actor.items.set(u._id,doc({...u,system:{...legacy.system,...u.system}}));
+  };
+  assert.ok(oldRune(legacy));
+  assert.equal(await repairRunes(actor),1);
+  const fixed=actor.items.get(legacy.id);
+  assert.equal(fixed.name,'Striking');
+  assert.equal(fixed.quantity,3);
+  assert.equal(fixed.system.containerId,'bag');
+  assert.equal(await repairRunes(actor),0);
 });

@@ -1,4 +1,4 @@
-import {tradeIndex,useTrade,tradePack} from './trade-materials.mjs';
+import {unitCP,tradeIndex,useTrade,tradePack} from './trade-materials.mjs';
 import {catalog as materials,composition,canonical,portions,requirement,describeParts,sources,grantStock} from './materials.mjs';
 import {stationEffects,facilities} from './workshops.mjs';
 import {effects} from './workshop-rules.mjs';
@@ -213,6 +213,42 @@ export function salvagePreview(actor,itemId,quantity,location="") {
     return {physical,...(mix?{mix}:{}),location,bonus,asCredit:!physical&&enabled("craftSalvage"),itemId,name:item.name,stock,q,dc:DC[level],material,secondary,rates,values:rates.map(n=>Math.floor(basis*n/100))};
 }
 
+function recoveredUnit(row){
+  return row.flags?.[MODULE_ID]?.materialCP??unitCP(row.system.price);
+}
+function matchesStock(item,row){
+  if(item.type!=='treasure'||item.isCurrency||item.system?.temporary||item.system?.stackGroup==='coins'||
+    item.name!==row.name||materialUnit(item)!==recoveredUnit(row))return false;
+  if(row.flags?.[MODULE_ID]?.materialCP){
+    return item.getFlag(MODULE_ID,'materialCP')===recoveredUnit(row)&&
+      (item.getFlag(MODULE_ID,'materialName')??item.name)===row.name;
+  }
+  return (item._stats?.compendiumSource??item.sourceId??item.flags?.core?.sourceId)===row._stats.compendiumSource;
+}
+async function grantSalvage(actor,output){
+  const fresh=[],changed=[];
+  let removeNew;
+  const undo=async()=>{
+    if(removeNew)await removeNew();
+    for(const [item,previous] of changed.reverse())await item.update({'system.quantity':previous});
+  };
+  try{
+    for(const row of output){
+      const stack=Array.from(actor.items.values()).find(i=>matchesStock(i,row));
+      if(!stack){fresh.push(row);continue;}
+      const previous=stack.quantity,next=previous+row.system.quantity;
+      if(!Number.isSafeInteger(next))throw Error('Invalid material stack quantity.');
+      await stack.update({'system.quantity':next});
+      if(actor.items.get(stack.id)?.quantity!==next)throw Error('Material stack update cancelled.');
+      changed.push([stack,previous]);
+    }
+    removeNew=await grantStock(actor,fresh);
+    return undo;
+  }catch(error){
+    await undo();
+    throw error;
+  }
+}
 export async function salvage(actor,itemId,quantity,preview) {
   if(!game.user.isGM&&enabled('salvageApproval'))throw Error('GM approval required.');
   return locked(actor,async s=>{
@@ -227,15 +263,15 @@ export async function salvage(actor,itemId,quantity,preview) {
     const outcome=await roll(actor,quote.dc,'Salvage: '+quote.q+' × '+quote.name+(enabled('workshopDetails')&&quote.bonus?' · Reclamation Station'+(quote.bonus===2?' + Organized Tool Rack':'')+' · '+quote.rates.join('/')+'% recovery':''),quote.bonus);
     if(outcome===null)return;
     verify();
-    const value=quote.values[outcome], left=quote.stock-quote.q;
+    const base=quote.values[outcome],left=quote.stock-quote.q;
+    const output=quote.physical?await sources(portions(quote,base),true,{whole:true}):[];
+    const value=quote.physical?output.reduce((sum,row)=>sum+recoveredUnit(row)*row.system.quantity,0):base;
     if(!Number.isSafeInteger(s.credit+value))throw Error('Invalid credit balance.');
     const ledger=quote.asCredit?clone(actor.getFlag(MODULE_ID,'craftProjects')??{credit:0,projects:[],designs:[]}):null;
     if(ledger){
       ledger.credit+=value;
       if(!Number.isSafeInteger(ledger.credit))throw Error('Invalid credit balance.');
     }
-    const parts=quote.physical?portions(quote,value):[];
-    const output=quote.physical?await sources(parts,true):[];
     verify();
     const source=item.toObject();
     if(left)await item.update({'system.quantity':left});
@@ -251,7 +287,7 @@ export async function salvage(actor,itemId,quantity,preview) {
     s.salvageHistory=[...(s.salvageHistory??[]),{...quote,outcome,value,date:new Date().toISOString()}].slice(-100);
     let undo;
     try {
-      if(output.length)undo=await grantStock(actor,output);
+      if(output.length)undo=await grantSalvage(actor,output);
       if(ledger){
         if(!await actor.update({['flags.'+MODULE_ID+'.craftProjects']:ledger,['flags.'+MODULE_ID+'.salvageLedger']:s}))throw Error('Credit update cancelled.');
       }else if(await save(actor,s)===false)throw Error('Salvage record cancelled.');
@@ -264,7 +300,10 @@ export async function salvage(actor,itemId,quantity,preview) {
       }
       throw error;
     }
-    if(quote.physical)await receipt(actor,'Salvage · '+quote.q+' × '+quote.name,outcomes[outcome]+' · Recovered '+describeParts(parts)+' · '+value+' cp');
+    if(quote.physical){
+      const goods=output.map(row=>row.system.quantity+' × '+row.name).join(', ')||'None';
+      await receipt(actor,'Salvage · '+quote.q+' × '+quote.name,outcomes[outcome]+' · Recovered '+goods+' · '+value+' cp');
+    }
     if(ledger)await receipt(actor,'Salvage · '+quote.name,'Crafting Credit +'+value+' cp · Balance '+balanceOf(actor,ledger)+' cp');
     return value;
   });
@@ -309,7 +348,7 @@ function salvageStations(){
   return rooms.filter(r=>r.layout&&effects(r).salvage);
 }
 function resultTable(p){
-  return '<table>'+outcomes.map((label,i)=>{
+  return (p.physical?'<p>Base values before rounding each material up to a whole unit.</p>':'')+'<table>'+outcomes.map((label,i)=>{
     const cp=p.values[i];
     const details=p.physical?describeParts(portions(p,cp)):p.asCredit?'Credit':describeParts(split(p,cp));
     return '<tr><td>'+label+(p.rates?' ('+p.rates[i]+'%)':'')+'</td><td>'+cp+' cp · '+esc(details)+'</td></tr>';

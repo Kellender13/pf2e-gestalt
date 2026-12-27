@@ -52,13 +52,13 @@ test('player salvages with Reclamation Station, creates physical stock once and 
   actor.items.set(armor.id,armor);
   const p=salvagePreview(actor,armor.id,1,'shop:1');
   assert.equal(p.bonus,2);
-  assert.equal(await salvage(actor,armor.id,1,p),1500);
+  assert.equal(await salvage(actor,armor.id,1,p),1550);
   assert.equal(flags.craftProjects.credit,0);
-  assert.equal(balanceOf(actor),1500);
+  assert.equal(balanceOf(actor),1550);
   assert.equal(actor.items.has(armor.id),false);
   await payCard(actor,armor,1,false,2000,0);
   assert.equal(actor.cash,2000);
-  assert.equal(balanceOf(actor),500);
+  assert.equal(balanceOf(actor),550);
   await assert.rejects(payCard(actor,armor,1,false,2000,0),/Missing/);
 });
 test('item-backed awards fill a shortfall and optional credit pays only the remainder',async()=>{
@@ -88,7 +88,7 @@ test('approval gates destruction and repeated approval cannot salvage twice',asy
   const state={salvageRequest:req},msg={author:player,getFlag:(_,k)=>state[k],setFlag:(_,k,v)=>state[k]=v};
   game.user=gm;
   await reviewRequest(msg,true);await reviewRequest(msg,true);
-  assert.equal(state.reviewed,'Completed');assert.equal(balanceOf(actor),1500);
+  assert.equal(state.reviewed,'Completed');assert.equal(balanceOf(actor),1550);
 });
 test('advanced project requires matching stock even when credit is disabled',async()=>{
   const {actor,flags,settings,gm}=world();game.user=gm;settings.craftSalvage=false;
@@ -430,4 +430,37 @@ test('standalone Crafting tab and right-click work with Salvage disabled',async(
   root.contextmenu({target:{closest:q=>q.startsWith('ul')?{dataset:{itemId:item.id}}:null},preventDefault(){},stopPropagation(){}});
   assert.ok(actions.includes('study'));
   assert.ok(!actions.includes('salvage'));
+});
+
+test('repeat salvage reuses whole units in containers and rolls back on cancelled history',async()=>{
+  const {actor,armor}=world();
+  await grantStock(actor,await sources([{name:'Tanned Leather',cp:75,containerId:'bag'}]));
+  const [leather,partial]=actor.items.values();
+  const run=()=>{actor.items.set(armor.id,armor);return salvage(actor,armor.id,1);};
+  await run();
+  assert.equal(leather.quantity,6);
+  assert.equal(leather.system.containerId,'bag');
+  assert.equal(partial.quantity,1);
+  await run();
+  assert.deepEqual([...actor.items.values()].map(i=>i.quantity),[11,1,24,2]);
+  actor.setFlag=async()=>false;
+  await assert.rejects(run(),/record cancelled/);
+  assert.equal(actor.items.some(i=>i.type==='armor'),true);
+  assert.deepEqual([...actor.items.values()].filter(i=>i.type==='treasure').map(i=>i.quantity),[11,1,24,2]);
+});
+
+test('Kris salvage reuses the same trade good across rolls',async()=>{
+  const {actor,settings,doc,armor}=world();settings.krisTradeGoods=true;
+  game.modules.set('kctg-2e',{active:true});
+  const id='1234567890123456',img='modules/kctg-2e/images/ore-metals/Steel.webp';
+  const steel=doc({_id:id,img,name:'Steel',type:'treasure',system:{quantity:1,price:{value:{gp:1}}}});
+  steel.uuid='Compendium.kctg-2e.kctg-2e.Item.'+id;
+  game.packs.set('kctg-2e.kctg-2e',{getIndex:()=>[steel],getDocument:()=>steel});
+  for(let n=1;n<=2;n++){
+    actor.items.set(armor.id,armor);
+    await salvage(actor,armor.id,1);
+    const stacks=[...actor.items.values()].filter(i=>i.name==='Steel');
+    assert.equal(stacks.length,1);
+    assert.equal(stacks[0].quantity,n*12);
+  }
 });

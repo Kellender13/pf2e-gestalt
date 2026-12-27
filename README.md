@@ -1,5 +1,11 @@
 # PF2E Homebrew Rules
 
+## 1.12.0 — Recover and attach runes and ingots
+
+Salvage returns installed runes and one matching ingot per special-material item on every resolved roll. Ordinary recovery uses the underlying base price. Recovered components stack separately from crafting credit and have no resale value.
+
+Open a single weapon, shield or suit of armor → Details → Rune or ingot. Choose a compatible component and click Attach. Install potency before property runes. Companions & Equipment → Attach Runes and Ingots defaults on.
+
 ## 1.11.1 — Salvage stacks and whole units
 
 Physical salvage adds to matching stacks, including those inside containers. Each remaining material share rounds up to a whole unit. The preview shows base values and the receipt shows actual quantities and value. Existing partial items and crafting change are unchanged.
@@ -122,7 +128,7 @@ Formerly PF2e Gestalt. The internal module ID (`pf2e-gestalt`), installation man
 
 Dual Class, Ancestry Paragon, Skill Paragon, and item-based relic management for Pathfinder Second Edition in Foundry VTT.
 
-Version **1.11.1**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
+Version **1.12.0**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
 
 ## Requirements
 

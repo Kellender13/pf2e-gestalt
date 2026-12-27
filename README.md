@@ -1,5 +1,9 @@
 # PF2E Homebrew Rules
 
+## 1.12.2 — Inventory context menu
+
+Right-click eligible inventory gear and choose Crafting… to open Material recipe, Salvage and Reverse engineer. Other Foundry menu actions remain available. Settings and Crafting proficiency determine which actions appear. Shift-right-click skips module actions. The Crafting tab remains available.
+
 ## 1.12.1 — PF2e compendium runes
 
 Salvage now returns PF2e Equipment compendium runes with their original names, images, descriptions and prices. If a rune cannot be matched, salvage stops before rolling.
@@ -18,7 +22,7 @@ Physical salvage adds to matching stacks, including those inside containers. Eac
 
 ## 1.11.0 — Standalone Reverse Engineering
 
-Choose Crafting → Reverse engineer on your character or right-click an identified inventory item. Only trained character owners and GMs can use this action. Advanced Crafting, Research, Salvage and Crafting Credit can all stay off.
+Choose Crafting → Reverse engineer on your character or right-click an identified inventory item and select Crafting… → Reverse engineer. Only trained character owners and GMs can use this action. Advanced Crafting, Research, Salvage and Crafting Credit can all stay off.
 
 Enable Reverse Engineering in its own settings group. Players roll directly without GM approval. Only custom items without a linked source prompt for GM assistance if the owner cannot create a world Item template. Existing outcome rules and native Crafting tab formulas are unchanged.
 
@@ -134,7 +138,7 @@ Formerly PF2e Gestalt. The internal module ID (`pf2e-gestalt`), installation man
 
 Dual Class, Ancestry Paragon, Skill Paragon, and item-based relic management for Pathfinder Second Edition in Foundry VTT.
 
-Version **1.12.1**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
+Version **1.12.2**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
 
 ## Requirements
 
@@ -265,7 +269,7 @@ Independent community module; not an official PF2e system or upstream release. P
 
 ## Salvage, materials and credit
 
-- Enable Salvage allows owners of characters trained in Crafting to right-click gear or use Crafting → Salvage. Shift-right-click bypasses the module menu. Unequip gear, remove attachments and empty containers first. Reclamation Stations give +1 or +2 beside an Organized Tool Rack. The GM can enable Require GM Approval for Salvage. The active GM reviews the whispered request and rolls on behalf of the character.
+- Enable Salvage allows owners of characters trained in Crafting to right-click gear and select Crafting… → Salvage or use Crafting → Salvage. Shift-right-click skips module actions. Unequip gear, remove attachments and empty containers first. Reclamation Stations give +1 or +2 beside an Organized Tool Rack. The GM can enable Require GM Approval for Salvage. The active GM reviews the whispered request and rolls on behalf of the character.
 - Crafting → Material recipes searches the installed PF2e equipment pack by item or material. The GM can edit ingredient percentages and salvage rates under Manage recipes. These are homebrew estimates. Recipe weights represent value, with copper rounding assigned to the primary ingredient.
 - Recover Inventory Materials defaults on when Salvage is enabled. With Enable Crafting Credit and Item-backed Crafting Credit on, new awards, salvage and credit change are physical goods. GMs can convert older stored credit through Manage credit. Selling or transferring stock removes the corresponding credit. Sell All Treasure includes materials.
 - Require Crafting Materials is a separate opt-in setting. If you choose materials, paid Craft cards and advanced projects reserve half the listed value, capped at the amount due. Matching stock is used first, then Generic Crafting Material at 1 cp per unit. Missing ingredients block only the required-material option. Coin payment always remains available. The remaining bill can use optional credit, then coins. A 20 GP plate recipe requires 8 GP of metal, 1.5 GP of leather and 0.5 GP of padding. At full price this leaves 10 GP to pay.

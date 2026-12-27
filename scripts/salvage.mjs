@@ -464,8 +464,93 @@ async function browse(actor){
   if(!item)throw Error('Item unavailable.');
   return viewRecipe(item,qty);
 }
-const menus=new WeakSet();
+const menus=new WeakSet(),pendingMenus=new WeakMap(),fallbackMenus=new WeakSet();
+const rowSelector='ul[data-item-list] li[data-item-id]';
+const injected=new WeakSet();
+function extendInventoryMenu(wrapped,target,...options){
+  if(!fallbackMenus.has(this)&&Array.isArray(this.menuItems)){
+    const row=target?.closest?.(rowSelector);
+    const request=row&&pendingMenus.get(row);
+    for(let i=this.menuItems.length-1;i>=0;i--){
+      if(injected.has(this.menuItems[i]))this.menuItems.splice(i,1);
+    }
+    if(request){
+      request.handled=true;
+      for(const entry of request.entries){
+        if(this.menuItems.some(i=>i.label===entry.label))continue;
+        injected.add(entry);
+        this.menuItems.push(entry);
+      }
+    }
+  }
+  return wrapped(target,...options);
+}
+function inventoryMenu(root,actor,learnFormula){
+  const Menu=foundry.applications.ux?.ContextMenu;
+  if(!Menu||menus.has(root))return;
+  menus.add(root);
+  let fallback;
+  // Observe the click without interrupting native or third-party listeners.
+  root.addEventListener('contextmenu',e=>{
+    if(e.shiftKey||!actor.isOwner||!trainedCrafter(actor)||e.target.closest('input,textarea,button,[data-subitem-id]'))return;
+    const row=e.target.closest(rowSelector);
+    const item=row&&actor.items.get(row.dataset.itemId);
+    if(!item||!eligible(item)||(!game.user.isGM&&item.isIdentified===false))return;
+    const entries=[];
+    function entry(label,icon,run){
+      return {label,icon:'fa-solid '+icon,onClick:()=>Promise.resolve().then(()=>{
+        if(!actor.isOwner||actor.items.get(item.id)!==item)throw Error('Inventory changed. Reopen the menu.');
+        return run();
+      }).catch(report)};
+    }
+    const salvage=enabled('salvageEnabled'),reverse=enabled('craftReverseEngineering');
+    if(!salvage&&!reverse)return;
+    entries.push(entry('Crafting…','fa-hammer',async()=>{
+      const choice=await ask(item.name,'<p>Crafting actions</p>',[
+        ['close','Close'],['view','Open item'],
+        ...(salvage?[['recipe','Material recipe'],['salvage','Salvage']]:[]),
+        ...(reverse?[['study','Reverse engineer']]:[])
+      ]);
+      if(!choice||choice.action==='close')return;
+      if(!actor.isOwner||actor.items.get(item.id)!==item)throw Error('Inventory changed. Reopen the menu.');
+      if(choice.action==='view')return item.sheet.render(true);
+      if(choice.action==='recipe')return viewRecipe(item);
+      if(choice.action==='salvage')return chooseSalvage(actor,item.id);
+      if(choice.action==='study')return learnFormula(actor,item.id);
+    }));
+    const request={entries,handled:false,claimed:e.defaultPrevented};
+    pendingMenus.set(row,request);
+    // Wait until existing handlers have had the opportunity to claim the click.
+    const endpoint=root.ownerDocument?.defaultView??root;
+    const finish=event=>{
+      if(event!==e)return;
+      request.bubbled=true;
+      request.claimed||=e.defaultPrevented;
+      if(!request.claimed)e.preventDefault();
+    };
+    endpoint.addEventListener('contextmenu',finish,{once:true});
+    setTimeout(()=>{
+      endpoint.removeEventListener?.('contextmenu',finish);
+      if(pendingMenus.get(row)!==request)return;
+      pendingMenus.delete(row);
+      if(request.handled||request.claimed||!request.bubbled||!row.isConnected||actor.items.get(item.id)!==item)return;
+      const options=[entry('Open item','fa-eye',()=>item.sheet.render(true)),...entries];
+      fallback??=new Menu(root,rowSelector,[...options],{eventName:'hbrInventoryFallback',fixed:true});
+      fallbackMenus.add(fallback);
+      fallback.menuItems.splice(0,fallback.menuItems.length,...options);
+      fallback.render(row).catch(report);
+    },0);
+  },true);
+}
+
 export function registerSalvageHooks({learnFormula,reviewStudy}){
+  if(globalThis.foundry?.applications?.ux?.ContextMenu&&game.modules?.get('lib-wrapper')?.active){
+    try{
+      libWrapper.register(MODULE_ID,'foundry.applications.ux.ContextMenu.prototype.render',extendInventoryMenu,'WRAPPER');
+    }catch(error){
+      console.warn(MODULE_ID+' | Could not extend existing context menus. Crafting tab actions remain available.',error);
+    }
+  }
   async function study(actor){
     const choices=actor.items.filter(i=>eligible(i)&&(game.user.isGM||i.isIdentified!==false)).map(i=>[i.id,i.name+' × '+i.quantity+' · '+i.id.slice(-4)]);
     if(!choices.length)throw Error('No eligible inventory items.');
@@ -509,21 +594,6 @@ export function registerSalvageHooks({learnFormula,reviewStudy}){
       if(controls&&can&&!root.querySelector('.gestalt-salvage'))button(controls,'Salvage',()=>openSalvage(actor)).className='gestalt-salvage';
       if(controls&&reverse&&!root.querySelector('.gestalt-reverse'))button(controls,'Reverse engineer',()=>study(actor)).className='gestalt-reverse';
     }
-    if(menus.has(root))return;
-    menus.add(root);
-    root.addEventListener('contextmenu',e=>{
-      const dismantle=enabled('salvageEnabled'),analyze=enabled('craftReverseEngineering');
-      if(!actor.isOwner||!trainedCrafter(actor)||(!dismantle&&!analyze)||e.shiftKey||e.target.closest('input,textarea,button,[data-subitem-id]'))return;
-      const row=e.target.closest('ul[data-item-list] li[data-item-id]');
-      const item=row&&actor.items.get(row.dataset.itemId);
-      if(!item||!eligible(item)||(!game.user.isGM&&item.isIdentified===false))return;
-      e.preventDefault();e.stopPropagation();
-      ask(item.name,'<p>Inventory actions</p>',[['close','Close'],['view','Open item'],...(dismantle?[['recipe','Material recipe'],['salvage','Salvage']]:[]),...(analyze?[['study','Reverse engineer']]:[])]).then(a=>{
-        if(a?.action==='study')return learnFormula(actor,item.id);
-        if(a?.action==='salvage')return chooseSalvage(actor,item.id);
-        if(a?.action==='recipe')return viewRecipe(item);
-        if(a?.action==='view')return item.sheet.render(true);
-      }).catch(report);
-    },true);
+    inventoryMenu(root,actor,learnFormula);
   });
 }

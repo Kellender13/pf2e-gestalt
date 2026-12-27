@@ -429,15 +429,49 @@ test('standalone Crafting tab and right-click work with Salvage disabled',async(
   const root=new HTMLElement();
   const pane={querySelector:()=>null,prepend:()=>{}};
   root.querySelector=q=>q.startsWith('.crafting-pane')?pane:null;
-  root.addEventListener=(key,fn)=>{root[key]=fn;};
-  registerSalvageHooks({learnFormula,reviewStudy});
+  let wrapper,selected;
+  const rendered=[];
+  game.modules.set('lib-wrapper',{active:true});
+  globalThis.libWrapper={register:(_,path,fn)=>{wrapper=fn;}};
+  foundry.applications.ux={ContextMenu:class{
+    constructor(root,selector,entries){this.menuItems=entries;}
+    async render(){rendered.push(this.menuItems.map(i=>i.label));}
+  }};
+  root.addEventListener=(key,fn,capture)=>{root[capture===true?'capture':'bubble']=fn;};
+  registerSalvageHooks({learnFormula:(a,id)=>{selected=id;},reviewStudy});
   hooks.renderCharacterSheetPF2e({actor},root);
   assert.deepEqual(children.map(b=>b.textContent),['Reverse engineer']);
+  const row={isConnected:true,dataset:{itemId:item.id},closest:q=>q.startsWith('ul')?row:null};
+  const event=()=>({target:row,preventDefault(){this.defaultPrevented=true;}});
+  const e=event();
+  root.capture(e);
+  assert.ok(!e.defaultPrevented);
   let actions=[];
-  foundry.applications.api.DialogV2.wait=async opts=>{actions=opts.buttons.map(b=>b.action);};
-  root.contextmenu({target:{closest:q=>q.startsWith('ul')?{dataset:{itemId:item.id}}:null},preventDefault(){},stopPropagation(){}});
-  assert.ok(actions.includes('study'));
-  assert.ok(!actions.includes('salvage'));
+  foundry.applications.api.DialogV2.wait=async opts=>{
+    actions=opts.buttons.map(b=>b.action);
+    return {action:'study'};
+  };
+  const native={menuItems:[{label:'Edit'},{label:'Delete'}]};
+  wrapper.call(native,()=>{},row);
+  root.bubble(e);
+  await new Promise(resolve=>setTimeout(resolve,5));
+  assert.deepEqual(rendered,[]);
+  assert.deepEqual(native.menuItems.map(i=>i.label),['Edit','Delete','Crafting…']);
+  assert.deepEqual(actions,[]);
+  await native.menuItems[2].onClick();
+  assert.deepEqual(actions,['close','view','study']);
+  assert.equal(selected,item.id);
+  wrapper.call(native,()=>{},row);
+  assert.equal(native.menuItems.length,2);
+  const claimed=event();
+  root.capture(claimed);claimed.preventDefault();root.bubble(claimed);
+  await new Promise(resolve=>setTimeout(resolve,5));
+  assert.deepEqual(rendered,[]);
+  const next=event();
+  root.capture(next);root.bubble(next);
+  await new Promise(resolve=>setTimeout(resolve,5));
+  assert.deepEqual(rendered,[['Open item','Crafting…']]);
+  delete globalThis.libWrapper;
 });
 
 test('repeat salvage reuses whole units in containers and rolls back on cancelled history',async()=>{

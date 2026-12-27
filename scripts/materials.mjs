@@ -112,7 +112,7 @@ export function requirement(price,total=price){
   return Math.min(total,price>0?Math.max(1,Math.floor(price/2)):0);
 }
 export const describeParts=lines=>lines.map(l=>l.name+' '+l.cp+' cp').join(', ')||'None';
-export async function sources(lines,preferTrade=false){
+export async function sources(lines,preferTrade=false,{whole=false}={}){
   if(!lines.length)return [];
   const pack=game.packs.get(MODULE_ID+'.crafting-materials');
   if(!pack)throw Error('Crafting Materials compendium missing.');
@@ -130,7 +130,8 @@ export async function sources(lines,preferTrade=false){
     const doc=entry&&await pack.getDocument(entry._id);
     const unit=doc?.getFlag(MODULE_ID,'materialCP');
     if(!doc||unit!==catalog[name])throw Error('Check the Crafting Materials pack for '+name+'.');
-    for(const [amount,qty] of [[unit,Math.floor(cp/unit)],[cp%unit,1]]){
+    const batches=whole?[[unit,Math.ceil(cp/unit)]]:[[unit,Math.floor(cp/unit)],[cp%unit,1]];
+    for(const [amount,qty] of batches){
       if(!amount||!qty)continue;
       const data=doc.toObject();delete data._id;delete data.folder;
       data.system.quantity=qty;

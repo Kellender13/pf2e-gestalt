@@ -1,5 +1,3 @@
-# PF2E Homebrew Rules 1.11.0
+# PF2E Homebrew Rules 1.11.1
 
-Choose Crafting → Reverse engineer on your character or right-click an identified inventory item. Only trained character owners and GMs can use this action. Advanced Crafting, Research, Salvage and Crafting Credit can all stay off.
-
-Enable Reverse Engineering in its own settings group. Players roll directly without GM approval. Only custom items without a linked source prompt for GM assistance if the owner cannot create a world Item template. Existing outcome rules and native Crafting tab formulas are unchanged.
+Physical salvage adds to matching stacks, including those inside containers. Each remaining material share rounds up to a whole unit. The preview shows base values and the receipt shows actual quantities and value. Existing partial items and crafting change are unchanged.

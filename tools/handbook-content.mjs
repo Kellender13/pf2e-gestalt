@@ -141,7 +141,7 @@ export function chapters(manifest,notes,buildings,materials){
     'The basis is capped at recorded crafting cost when available. All resolved results destroy the selected quantity. Canceling the roll consumes nothing.',
     h('Optional GM approval'),
     'Enable Require GM Approval for Salvage. The player sends a whispered request. The active GM checks the item, then chooses Approve and roll or Decline. The roll uses the character’s Crafting statistic. Changed details require a new preview.',
-    tip('Choose Recover Inventory Materials for physical goods. The last 100 results appear under the GM’s Salvage → Database & history.'));
+    tip('Recover Inventory Materials adds to matching stacks, including those in bags. Each remainder rounds up to a whole unit. The receipt shows actual returns.'));
   chapter('recipes','Crafting','Read and customize a recipe','tools',
     'Open Crafting → Material recipes. Search by item or ingredient and enter a quantity. The database reads the installed standard equipment pack. Right-click owned gear to check its specific recipe, including its recorded cost.',
     h('Shares of material value'),
@@ -157,7 +157,7 @@ export function chapters(manifest,notes,buildings,materials){
     'With Item-backed Crafting Credit enabled, GMs can award an ingredient or Generic Crafting Material by value. Convert stored credit turns an older balance into inventory stock. The same value is never deposited twice.',
     h('Kris’s Trade Goods'),
     'Activate the optional PF2e edition and enable its Crafting Credit setting. Search Material recipes → Kris’s Trade Goods by name or ingredient. Open the original entry to see its artwork and details. Steel, Tannin Leather and Wool can supply a plate recipe.',
-    'Recognized goods use their own prices. Salvage prefers mapped whole trade goods and returns any leftover value as module stock. Other eligible treasure can pay optional credit. Armaments and coinage are excluded.',
+    'Recognized goods use their own prices. Salvage prefers mapped whole trade goods and rounds any leftover value up to whole units of module stock. Other eligible treasure can pay optional credit. Armaments and coinage are excluded.',
     tip('Sell All Treasure includes crafting stock. Move goods you want to keep before selling. Disabling the integration removes Kris’s goods from the balance until re-enabled.'));
   chapter('research','Invention','Research and prototypes','clockwork',
     'Enable Research & Invention. Choose the experimental design when approving a project and log the required research hours before each check. Here RP means research points.',

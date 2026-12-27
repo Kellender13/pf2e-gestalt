@@ -1,5 +1,9 @@
 # PF2E Homebrew Rules
 
+## 1.11.1 — Salvage stacks and whole units
+
+Physical salvage adds to matching stacks, including those inside containers. Each remaining material share rounds up to a whole unit. The preview shows base values and the receipt shows actual quantities and value. Existing partial items and crafting change are unchanged.
+
 ## 1.11.0 — Standalone Reverse Engineering
 
 Choose Crafting → Reverse engineer on your character or right-click an identified inventory item. Only trained character owners and GMs can use this action. Advanced Crafting, Research, Salvage and Crafting Credit can all stay off.
@@ -118,7 +122,7 @@ Formerly PF2e Gestalt. The internal module ID (`pf2e-gestalt`), installation man
 
 Dual Class, Ancestry Paragon, Skill Paragon, and item-based relic management for Pathfinder Second Edition in Foundry VTT.
 
-Version **1.11.0**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
+Version **1.11.1**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
 
 ## Requirements
 

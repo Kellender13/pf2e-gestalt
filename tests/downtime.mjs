@@ -257,3 +257,71 @@ test('native actions dispatch once with the selected actor and skill',async()=>{
   await assert.rejects(launch(actor,'subsist','arcana'),/valid skill/);
   await assert.rejects(launch(actor,'income'),/unavailable/);
 });
+
+import {characterSchedule,editBudgets} from '../scripts/downtime.mjs';
+test('GM assigns city budgets by character, edits without resetting spending and restores defaults',async()=>{
+  const settings={expandedDowntime:true,downtimeSchedule:{},downtimeIncomeLimit:true};
+  const player={name:'Player',isGM:false,active:true};
+  const actors=['A','B','C'].map(id=>{
+    let flag;
+    return {id,name:id,uuid:'Actor.'+id,type:'character',isOwner:true,testUserPermission:()=>true,
+      getFlag:()=>flag,setFlag:(_,key,v)=>{flag=v;}};
+  });
+  const [a,b,c]=actors;
+  globalThis.game={user:{isGM:true},actors,users:[player],settings:{get:(_,k)=>settings[k],set:(_,k,v)=>{settings[k]=v;}}};
+  let input={action:'open',area:'city',days:'7',days0:'1',extra0:'2',days1:'0'};
+  let serial=0;
+  globalThis.foundry={utils:{randomID:()=>String(++serial),escapeHTML:String},applications:{api:{DialogV2:{
+    wait:async options=>{assert.match(options.content,/Player/);return input;},confirm:async()=>true
+  }}}};
+  globalThis.ui={notifications:{info(){}}};
+  globalThis.ChatMessage={getSpeaker:()=>({}),create:async()=>true};
+  await newSchedule();
+  const totals=()=>actors.map(actor=>budget(characterSchedule(actor)));
+  assert.deepEqual(totals(),[6,0,28]);
+  const request={id:'craft',count:5,note:'Gear'};
+  const state=actor=>ledger(actor.getFlag(),characterSchedule(actor));
+  game.user=player;
+  await assert.rejects(editBudgets(),/GM/);
+  await assert.rejects(recordDowntime(b,request,state(b)),/budget/);
+  await recordDowntime(a,request,state(a));
+  await assert.rejects(recordDowntime(a,{...request,count:2},state(a)),/budget/);
+  game.user={isGM:true};
+  input={action:'save',days0:'1',days1:'0'};
+  await assert.rejects(editBudgets(),/booked/);
+  assert.deepEqual(totals(),[6,0,28]);
+  input.days0='9';
+  await editBudgets();
+  assert.deepEqual(totals(),[36,0,28]);
+  assert.equal(state(a).used,5);
+  assert.equal(state(c).used,0);
+  input={action:'save',days0:'',extra0:'',days1:'0'};
+  await editBudgets();
+  assert.deepEqual(totals(),[28,0,28]);
+  assert.equal(state(a).used,5);
+  input={action:'save',days0:'2',carry0:'on'};
+  await editBudgets();
+  input={action:'open',area:'field',days:'1',carry1:'on'};
+  await newSchedule();
+  assert.deepEqual(totals(),[6,3,3]);
+  assert.equal(characterSchedule(a).carried,3);
+  assert.equal(state(a).used,0);
+  await recordDowntime(b,{...request,count:1},state(b));
+  input={action:'end'};
+  await newSchedule();
+  assert.deepEqual(settings.downtimeSchedule.pending,[{actorId:'B',periods:2}]);
+  input={action:'open',area:'city',days:'1'};
+  await newSchedule();
+  assert.deepEqual(totals(),[4,6,4]);
+  await newSchedule();
+  assert.deepEqual(totals(),[4,4,4]);
+});
+test('field overrides keep daily income limits and full training days separate',()=>{
+  const block=characterSchedule({id:'a'},{...field,allocations:[{actorId:'a',periods:5}]});
+  assert.equal(budget(block),5);
+  assert.throws(()=>allocate(null,block,{id:'income',count:3}),/paid/);
+  const state=allocate(null,block,{id:'extraDay',count:1,note:'Study'});
+  assert.equal(state.used,3);
+  assert.throws(()=>allocate(state,block,{id:'extraDay',count:1}),/budget/);
+  assert.equal(allocate(state,block,{id:'income',count:1}).used,4);
+});

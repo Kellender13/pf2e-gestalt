@@ -1,5 +1,9 @@
 # PF2E Homebrew Rules
 
+## 1.13.0 — Individual downtime budgets
+
+GMs can set individual character allowances under Open module tools → Downtime. Expand Individual budgets for the new schedule, or choose Character budgets to edit an active schedule without resetting bookings. Set days plus extra periods, enter zero to withhold time, or clear both fields to use the party default. Check Carry over for each character who should keep unused periods for the next schedule. These periods are added to the next base allowance, even after ending a schedule. Select carryover again for each subsequent transfer.
+
 ## 1.12.3 — Restore inventory right-click actions
 
 Restores right-click actions when the browser menu is blocked or the event never reaches the window. Right-click eligible equipment and select Crafting… to open the crafting popup. Shift-right-click skips module actions.
@@ -70,7 +74,7 @@ Focused practice grants a +1 circumstance bonus to a selected check type. Tempor
 
 ## 1.6.0 — Expanded downtime
 
-Enable Expanded Downtime and open module tools → Downtime to schedule 1–365 days for the party. Each character gets four periods per city day or three outside. Start a new schedule when the location changes. Unused periods expire. Projects and ready benefits carry over.
+Enable Expanded Downtime and open module tools → Downtime to schedule 1–365 days for the party. Each character gets four periods per city day or three outside. Start a new schedule when the location changes. Unused periods expire unless the GM selects Carry over for that character. Projects and ready benefits carry over.
 
 On a character sheet, choose Downtime to allocate periods, review 16 noncash projects, or spend a completed benefit. A character may hold one benefit per activity. Declare benefits before rolling and use at most one per check. Receipts go to active owners and GMs.
 
@@ -142,7 +146,7 @@ Formerly PF2e Gestalt. The internal module ID (`pf2e-gestalt`), installation man
 
 Dual Class, Ancestry Paragon, Skill Paragon, and item-based relic management for Pathfinder Second Edition in Foundry VTT.
 
-Version **1.12.3**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
+Version **1.13.0**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
 
 ## Requirements
 

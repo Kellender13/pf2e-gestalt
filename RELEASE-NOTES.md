@@ -1,5 +1,5 @@
-# PF2E Homebrew Rules 1.12.1
+# PF2E Homebrew Rules 1.12.2
 
-Salvage now returns PF2e Equipment compendium runes with their original names, images, descriptions and prices. If a rune cannot be matched, salvage stops before rolling.
+Right-click eligible inventory gear to see Material recipe, Salvage and Reverse engineer alongside existing Foundry menu actions. Settings and Crafting proficiency determine which actions appear. Shift-right-click skips module actions. The Crafting tab remains available.
 
-For existing v1.12.0 placeholders, open a single weapon, suit of armor or shield on the character. Under Details, select Repair salvaged runes and confirm. This preserves stack quantities and containers. Renamed placeholders are skipped.
+Includes the PF2e compendium rune fix. Use Details → Repair salvaged runes to update original v1.12.0 placeholders.

@@ -1,5 +1,9 @@
 # Changes
 
+## 1.12.2 — Inventory context menu
+
+Right-click eligible inventory gear to see Material recipe, Salvage and Reverse engineer alongside existing Foundry menu actions. Settings and Crafting proficiency determine which actions appear. Shift-right-click skips module actions. The Crafting tab remains available.
+
 ## 1.12.1 — PF2e compendium runes
 
 Salvage now returns PF2e Equipment compendium runes with their original names, images, descriptions and prices. If a rune cannot be matched, salvage stops before rolling.

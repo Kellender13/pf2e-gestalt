@@ -2,7 +2,7 @@
 
 ## 1.12.2 — Inventory context menu
 
-Right-click eligible inventory gear to see Material recipe, Salvage and Reverse engineer alongside existing Foundry menu actions. Settings and Crafting proficiency determine which actions appear. Shift-right-click skips module actions. The Crafting tab remains available.
+Right-click eligible inventory gear and choose Crafting… to open Material recipe, Salvage and Reverse engineer. Other Foundry menu actions remain available. Settings and Crafting proficiency determine which actions appear. Shift-right-click skips module actions. The Crafting tab remains available.
 
 ## 1.12.1 — PF2e compendium runes
 
@@ -22,7 +22,7 @@ Physical salvage adds to matching stacks, including those inside containers. Eac
 
 ## 1.11.0 — Standalone Reverse Engineering
 
-Choose Crafting → Reverse engineer on your character or right-click an identified inventory item. Only trained character owners and GMs can use this action. Advanced Crafting, Research, Salvage and Crafting Credit can all stay off.
+Choose Crafting → Reverse engineer on your character or right-click an identified inventory item and select Crafting… → Reverse engineer. Only trained character owners and GMs can use this action. Advanced Crafting, Research, Salvage and Crafting Credit can all stay off.
 
 Enable Reverse Engineering in its own settings group. Players roll directly without GM approval. Only custom items without a linked source prompt for GM assistance if the owner cannot create a world Item template. Existing outcome rules and native Crafting tab formulas are unchanged.
 

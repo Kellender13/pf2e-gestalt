@@ -446,13 +446,20 @@ test('standalone Crafting tab and right-click work with Salvage disabled',async(
   const e=event();
   root.capture(e);
   assert.ok(!e.defaultPrevented);
+  let actions=[];
+  foundry.applications.api.DialogV2.wait=async opts=>{
+    actions=opts.buttons.map(b=>b.action);
+    return {action:'study'};
+  };
   const native={menuItems:[{label:'Edit'},{label:'Delete'}]};
   wrapper.call(native,()=>{},row);
   root.bubble(e);
   await new Promise(resolve=>setTimeout(resolve,5));
   assert.deepEqual(rendered,[]);
-  assert.deepEqual(native.menuItems.map(i=>i.label),['Edit','Delete','Reverse engineer']);
+  assert.deepEqual(native.menuItems.map(i=>i.label),['Edit','Delete','Crafting…']);
+  assert.deepEqual(actions,[]);
   await native.menuItems[2].onClick();
+  assert.deepEqual(actions,['close','view','study']);
   assert.equal(selected,item.id);
   wrapper.call(native,()=>{},row);
   assert.equal(native.menuItems.length,2);
@@ -463,7 +470,7 @@ test('standalone Crafting tab and right-click work with Salvage disabled',async(
   const next=event();
   root.capture(next);root.bubble(next);
   await new Promise(resolve=>setTimeout(resolve,5));
-  assert.deepEqual(rendered,[['Open item','Reverse engineer']]);
+  assert.deepEqual(rendered,[['Open item','Crafting…']]);
   delete globalThis.libWrapper;
 });
 

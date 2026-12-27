@@ -135,7 +135,7 @@ export function chapters(manifest,notes,buildings,materials){
     tip('Each unit can pay once. Extra value from a required unit returns as a partial material. Change from optional item-backed credit returns as generic stock.'));
   chapter('salvage','Crafting','Salvage and recovery','salvage',
     h('Prepare the item'),
-    'Enable Salvage. Characters must be at least Trained in Crafting. Right-click gear for Salvage alongside existing menu actions, or use Crafting → Salvage. Shift-right-click skips module actions. Unequip the item, empty containers and remove attachments and prototypes.',
+    'Enable Salvage. Characters must be at least Trained in Crafting. Right-click gear and choose Crafting… → Salvage, or use Crafting → Salvage. Shift-right-click skips module actions. Unequip the item, empty containers and remove attachments and prototypes.',
     'Choose a quantity. The active workshop’s Reclamation Station is selected when available. It grants +1, or +2 beside an Organized Tool Rack. Review the Crafting DC and returns, then confirm permanent destruction.',
     table(['Result','Recovery','40 GP eligible'],[['Critical success','100%','40 GP'],['Success','75%','30 GP'],['Failure','50%','20 GP'],['Critical failure','0%','0 GP']],[.39,.31,.30]),
     'The basis is capped at recorded crafting cost when available. All resolved results destroy the selected quantity. Canceling the roll consumes nothing.',
@@ -176,7 +176,7 @@ export function chapters(manifest,notes,buildings,materials){
     'At level 19, Genius Inventor can upgrade one successful research or refinement roll per world day. Install an eligible fabricated prototype on a GM-approved host. Uninstall it before dismantling either item.',
     tip('Use Reverse engineer to study one item and add a learned formula to the character’s Crafting tab.'));
   chapter('reverse-engineering','Crafting','Reverse engineering','tools',
-    'Enable Reverse Engineering in its own settings group. On an owned character trained in Crafting, choose Crafting → Reverse engineer or right-click an identified inventory item. Review the source, DC and outcomes before confirming. This works independently of Salvage, Research and Advanced Crafting.',
+    'Enable Reverse Engineering in its own settings group. On an owned character trained in Crafting, choose Crafting → Reverse engineer or right-click an identified inventory item and select Crafting… → Reverse engineer. Review the source, DC and outcomes before confirming. This works independently of Salvage, Research and Advanced Crafting.',
     table(['Crafting result','Item','Formula','Recovery'],[
       ['Critical Success','Kept','Learned','None'],
       ['Success','Destroyed','Learned','100% recipe materials'],

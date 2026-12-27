@@ -503,12 +503,21 @@ function inventoryMenu(root,actor,learnFormula){
         return run();
       }).catch(report)};
     }
-    if(enabled('salvageEnabled')){
-      entries.push(entry('Material recipe','fa-list',()=>viewRecipe(item)),
-        entry('Salvage','fa-hammer',()=>chooseSalvage(actor,item.id)));
-    }
-    if(enabled('craftReverseEngineering'))entries.push(entry('Reverse engineer','fa-gears',()=>learnFormula(actor,item.id)));
-    if(!entries.length)return;
+    const salvage=enabled('salvageEnabled'),reverse=enabled('craftReverseEngineering');
+    if(!salvage&&!reverse)return;
+    entries.push(entry('Crafting…','fa-hammer',async()=>{
+      const choice=await ask(item.name,'<p>Crafting actions</p>',[
+        ['close','Close'],['view','Open item'],
+        ...(salvage?[['recipe','Material recipe'],['salvage','Salvage']]:[]),
+        ...(reverse?[['study','Reverse engineer']]:[])
+      ]);
+      if(!choice||choice.action==='close')return;
+      if(!actor.isOwner||actor.items.get(item.id)!==item)throw Error('Inventory changed. Reopen the menu.');
+      if(choice.action==='view')return item.sheet.render(true);
+      if(choice.action==='recipe')return viewRecipe(item);
+      if(choice.action==='salvage')return chooseSalvage(actor,item.id);
+      if(choice.action==='study')return learnFormula(actor,item.id);
+    }));
     const request={entries,handled:false,claimed:e.defaultPrevented};
     pendingMenus.set(row,request);
     // Wait until existing handlers have had the opportunity to claim the click.

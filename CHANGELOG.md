@@ -1,5 +1,9 @@
 # Changes
 
+## 1.13.0 — Individual downtime budgets
+
+GMs can set individual character allowances under Open module tools → Downtime. Expand Individual budgets for the new schedule, or choose Character budgets to edit an active schedule without resetting bookings. Set days plus extra periods, enter zero to withhold time, or clear both fields to use the party default. Overrides apply only to that schedule.
+
 ## 1.12.3 — Restore inventory right-click actions
 
 Restores right-click actions when the browser menu is blocked or the event never reaches the window. Right-click eligible equipment and select Crafting… to open the crafting popup. Shift-right-click skips module actions.

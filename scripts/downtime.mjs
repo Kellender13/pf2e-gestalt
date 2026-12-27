@@ -34,7 +34,68 @@ const schedule=()=>game.settings.get(MODULE_ID,'downtimeSchedule');
 const esc=x=>foundry.utils.escapeHTML(String(x));
 const limit=()=>settingActive('downtimeIncomeLimit');
 const locks=new Set();
+const rate=block=>block.area==='city'?4:3;
+export function characterSchedule(actor,block=schedule()){
+  const custom=block?.allocations?.find(row=>row.actorId===actor.id);
+  if(!block?.id||!custom)return block;
+  const periods=custom.periods;
+  if(!Number.isSafeInteger(periods)||periods<0||periods>365*rate(block))throw Error('Check the character budget.');
+  return {...block,days:Math.ceil(periods/rate(block)),periods};
+}
+function roster(){
+  return Array.from(game.actors?.values()??[]).filter(a=>a.type==='character')
+    .sort((a,b)=>Number(!!b.hasPlayerOwner)-Number(!!a.hasPlayerOwner)||a.name.localeCompare(b.name));
+}
+function budgetFields(actors,block){
+  const rows=actors.map((actor,i)=>{
+    const custom=block?.allocations?.find(r=>r.actorId===actor.id);
+    const assigned=custom?.periods,unit=rate(block??{area:'city'});
+    const used=block?ledger(actor.getFlag(MODULE_ID,'downtime'),block).used:0;
+    const owners=Array.from(game.users.values()).filter(u=>!u.isGM&&actor.testUserPermission(u,'OWNER')).map(u=>u.name);
+    const label=esc(actor.name);
+    return '<tr><td><b>'+label+'</b><br><small>'+esc(owners.join(', ')||actor.id)+'</small></td>'+
+      (block?'<td>'+used+' / '+(assigned??budget(block))+'</td>':'')+
+      '<td><input aria-label="'+label+' days" type="number" name="days'+i+'" min="0" max="365" step="1" placeholder="Default" value="'+(custom?Math.floor(assigned/unit):'')+'"></td>'+
+      '<td><input aria-label="'+label+' extra periods" type="number" name="extra'+i+'" min="0" max="3" step="1" placeholder="0" value="'+(custom?assigned%unit:'')+'"></td></tr>';
+  }).join('');
+  return '<p>Set total allowances. Blank both fields for the party default. Enter 0 days for no time. Extra periods must be less than one day.</p>'+
+    '<div style="max-height:40vh;overflow:auto"><table><thead><tr><th>Character / player</th>'+(block?'<th>Used / total</th>':'')+
+    '<th style="width:22%">Days</th><th style="width:22%">Extra periods</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+function readBudgets(actors,block,input){
+  const allocations=[];
+  actors.forEach((a,i)=>{
+    const d=input['days'+i]??'',p=input['extra'+i]??'';
+    if(d===''&&p==='')return;
+    const days=Number(d),extra=Number(p),periods=days*rate(block)+extra;
+    if(!Number.isSafeInteger(days)||days<0||!Number.isSafeInteger(extra)||extra<0||extra>=rate(block)||periods>365*rate(block))
+      throw Error(a.name+' needs 0–365 whole days and 0–'+(rate(block)-1)+' extra periods, up to 365 days total.');
+    allocations.push({actorId:a.id,periods});
+  });
+  return allocations;
+}
+function checkSchedule(old){
+  if(!game.user.isGM||!active()||JSON.stringify(schedule())!==JSON.stringify(old))throw Error('Schedule changed. Reopen downtime.');
+}
+export async function editBudgets(){
+  if(!active()||!game.user.isGM)throw Error('Only a GM can change budgets.');
+  const old=structuredClone(schedule()),actors=roster();
+  if(!old?.id)throw Error('Open a schedule first.');
+  const input=await ask('Character budgets','<p>Party default · '+old.days+' days × '+rate(old)+' = '+budget(old)+' periods. Changes preserve time already spent.</p>'+
+    budgetFields(actors,old),[['save','Save budgets'],['cancel','Cancel']]);
+  if(input?.action!=='save')return;
+  checkSchedule(old);
+  const updated={...old,allocations:readBudgets(actors,old,input)};
+  for(const actor of actors){
+    const s=ledger(actor.getFlag(MODULE_ID,'downtime'),old),next=characterSchedule(actor,updated);
+    if(budget(next)<s.used||next.days<s.trainingDays+(limit()?s.income:0))
+      throw Error(actor.name+' has booked more time than this allowance. No budgets changed.');
+  }
+  await game.settings.set(MODULE_ID,'downtimeSchedule',updated);
+  ui.notifications.info('Character budgets saved.');
+}
 export function budget(block){
+  if(block?.id&&block.periods!==undefined&&Number.isSafeInteger(block.periods)&&block.periods>=0&&block.periods<=365*rate(block)&&block.days===Math.ceil(block.periods/rate(block)))return block.periods;
   if(!block?.id||!Number.isInteger(block.days)||block.days<1||block.days>365||!['city','field'].includes(block.area))throw Error('Choose a location and 1–365 whole days.');
   return block.days*(block.area==='city'?4:3);
 }
@@ -119,7 +180,7 @@ function authorize(actor){
 const approved=Symbol('individual GM approval');
 async function grantFeat(actor,uuid,ticket){
   if(!game.user.isGM||game.users.activeGM?.id!==game.user.id)throw Error('The active GM must approve.');
-  const s=ledger(actor.getFlag(MODULE_ID,'downtime'),schedule());
+  const s=ledger(actor.getFlag(MODULE_ID,'downtime'),characterSchedule(actor));
   if(s.ready.featTraining?.ticket!==ticket)throw Error('That course has already been used.');
   return recordDowntime(actor,{id:'featTraining',training:uuid,use:true},s,approved);
 }
@@ -163,9 +224,10 @@ export async function recordDowntime(actor,request,expected,permission){
   if(locks.has(actor.uuid))throw Error('Downtime update pending.');
   locks.add(actor.uuid);
   try{
-    const block=schedule(),s=ledger(actor.getFlag(MODULE_ID,'downtime'),block);
+    const block=characterSchedule(actor),s=ledger(actor.getFlag(MODULE_ID,'downtime'),block);
     if(!expected||expected.block!==s.block||expected.version!==s.version)throw Error('Schedule or ledger changed. Review again.');
     const plan=!request.use&&scaled(request.id)&&!s.progress[request.id]?.cost?await coursePlan(actor,request.id,request.training):null;
+    if(JSON.stringify(characterSchedule(actor))!==JSON.stringify(block))throw Error("Schedule changed. Review again.");
     const next=allocate(s,block,{...request,plan},limit());
     if(request.use&&isCourse(request.id)){
       await applyCourse(actor,request,s,next.history.at(-1),permission);
@@ -188,13 +250,16 @@ function ask(title,content,buttons){
 }
 export async function newSchedule(){
   if(!active()||!game.user.isGM)throw Error('A GM must open downtime.');
-  const old=schedule();
-  const input=await ask('Open downtime for the party','<p>This replaces the current schedule for all characters. Unspent periods expire. Projects and unused benefits carry over. This does not move the world clock.</p>'+
+  const old=structuredClone(schedule()),actors=roster();
+  const input=await ask('Open downtime for the party',(old?.id?'<p><strong>Character budgets</strong> edits the active schedule without resetting time.</p>':'')+'<p>Open schedule replaces the current schedule for all characters. Unspent periods expire. Projects and unused benefits carry over. This does not move the world clock.</p>'+
     '<label>Location <select name="area"><option value="city">City · 4 per day</option><option value="field">Outside a city · 3 per day</option></select></label> '+
-    '<label>Days <input name="days" type="number" min="1" max="365" step="1" value="1"></label>',[['open','Open schedule'],...(old?.id?[['end','End current schedule']]:[]),['close','Cancel']]);
+    '<label>Days <input name="days" type="number" min="1" max="365" step="1" value="1"></label>'+
+    '<details><summary>Individual budgets for the new schedule</summary>'+budgetFields(actors,null)+'</details>',
+    [...(old?.id?[['edit','Character budgets']]:[]),['open','Open schedule'],...(old?.id?[['end','End current schedule']]:[]),['close','Cancel']]);
+  if(input?.action==='edit')return editBudgets();
   if(input?.action==='end'){
     if(await foundry.applications.api.DialogV2.confirm({window:{title:'End party downtime'},content:'<p>End the current schedule for everyone? Unspent periods expire.</p>',rejectClose:false})){
-      if(!game.user.isGM||!active()||schedule()?.id!==old.id)throw Error('Schedule changed.');
+      checkSchedule(old);
       await game.settings.set(MODULE_ID,'downtimeSchedule',{id:'',days:0,area:''});
     }
     return;
@@ -202,18 +267,20 @@ export async function newSchedule(){
   if(input?.action!=='open')return;
   const block={id:foundry.utils.randomID(),area:input.area,days:Number(input.days)};
   const total=budget(block);
-  if(!await foundry.applications.api.DialogV2.confirm({window:{title:'Confirm party schedule'},content:'<p>'+block.days+' days · '+(block.area==='city'?'City':'Outside a city')+' · '+total+' periods per character. Replace the previous schedule?</p>',rejectClose:false}))return;
-  if(!game.user.isGM||!active()||schedule()?.id!==old?.id)throw Error('Schedule changed. Reopen downtime.');
+  block.allocations=readBudgets(actors,block,input);
+  const summary=block.allocations.map(r=>'<li>'+esc(actors.find(a=>a.id===r.actorId).name)+' · '+r.periods+' periods</li>').join('');
+  if(!await foundry.applications.api.DialogV2.confirm({window:{title:'Confirm party schedule'},content:'<p>'+block.days+' days · '+(block.area==='city'?'City':'Outside a city')+' · '+total+' periods by default. Replace the previous schedule?</p><ul>'+summary+'</ul>',rejectClose:false}))return;
+  checkSchedule(old);
   await game.settings.set(MODULE_ID,'downtimeSchedule',block);
-  ui.notifications.info('Downtime opened · '+total+' periods per character.');
+  ui.notifications.info('Downtime opened · '+total+' periods by default.');
 }
 export async function openDowntime(actor){
   authorize(actor);
   const refs=await references(actor);
   while(active()){
-    const block=schedule(),s=ledger(actor.getFlag(MODULE_ID,'downtime'),block);
-    const remaining=block?.id?budget(block)-s.used:0;
-    const title=block?.id?(block.area==='city'?'City':'Outside a city')+' · '+block.days+' days · '+remaining+' / '+budget(block)+' periods left':'Waiting for the GM to open a schedule';
+    const block=characterSchedule(actor),s=ledger(actor.getFlag(MODULE_ID,'downtime'),block);
+    const remaining=block?.id?Math.max(0,budget(block)-s.used):0;
+    const title=block?.id?(block.area==='city'?'City':'Outside a city')+' · '+Math.floor(budget(block)/rate(block))+' days'+(budget(block)%rate(block)?' + '+budget(block)%rate(block)+' periods':'')+' · '+remaining+' / '+budget(block)+' periods left':'Waiting for the GM to open a schedule';
     const available=activities.filter(a=>block?.id&&(a.area==='any'||a.area===block.area)&&!s.ready[a.id]);
     const ready=activities.filter(a=>s.ready[a.id]);
     const option=a=>'<option value="'+a.id+'">'+a.name+(scaled(a.id)&&!s.progress[a.id]?.cost?' · from '+a.cost+' days':a.cost?' · '+(s.progress[a.id]?.done??0)+'/'+(s.progress[a.id]?.cost??a.cost)+' '+unit(a.id):' · '+unit(a.id))+'</option>';
@@ -227,10 +294,11 @@ export async function openDowntime(actor){
       (remaining?'<details><summary>Activity costs and rewards</summary><ul>'+available.map(a=>'<li><strong>'+a.name+' · '+(a.cost?(scaled(a.id)?'from ':'')+a.cost+' '+unit(a.id):'variable '+unit(a.id))+'</strong> '+a.reward+'</li>').join('')+'</ul></details>':'')+
       (ready.length?'<h4>Ready benefits</h4><select name="benefit">'+ready.map(a=>'<option value="'+a.id+'">'+a.name+' · '+esc(s.ready[a.id].target)+'</option>').join('')+'</select><ul>'+ready.map(a=>'<li>'+a.name+' · '+a.reward+'</li>').join('')+'</ul>':'')+
       '<details><summary>Recent records</summary><ol>'+history+'</ol></details>',
-      [...(remaining?[['review','Review activity']]:[]),...(ready.length?[['use','Use benefit']]:[]),...(game.user.isGM?[['link','Link construct'],['schedule','New schedule']]:[]),['close','Close']]);
+      [...(remaining?[['review','Review activity']]:[]),...(ready.length?[['use','Use benefit']]:[]),...(game.user.isGM&&block?.id?[['budgets','Character budgets']]:[]),...(game.user.isGM?[['link','Link construct'],['schedule','New schedule']]:[]),['close','Close']]);
     if(!response||response.action==='close')return;
     try{
       if(response.action==='link'){await linkInnovation(actor,ask);continue;}
+      if(response.action==='budgets'){await editBudgets();continue;}
       if(response.action==='schedule'){await newSchedule();continue;}
       if(response.action==='review'&&response.id==='extra'){
         const pick=await ask('PF2e downtime actions',extraMenu(refs.extras)+'<p>Use the action description to choose the duration. Each full day reserves all slots. A period is two hours.</p>'+

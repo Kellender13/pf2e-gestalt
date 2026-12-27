@@ -466,11 +466,34 @@ test('standalone Crafting tab and right-click work with Salvage disabled',async(
   const claimed=event();
   root.capture(claimed);claimed.preventDefault();root.bubble(claimed);
   await new Promise(resolve=>setTimeout(resolve,5));
-  assert.deepEqual(rendered,[]);
+  assert.deepEqual(rendered,[['Open item','Crafting…']]);
+  // A sheet listener stops propagation before the window listener runs.
+  const stopped=event();
+  stopped.preventDefault();root.capture(stopped);
+  await new Promise(resolve=>setTimeout(resolve,5));
+  assert.equal(rendered.length,2);
+  let visible=[];
+  root.ownerDocument={querySelectorAll:()=>visible};
+  root.capture(event());
+  visible=[{getClientRects:()=>[{}],childElementCount:2}];
+  await new Promise(resolve=>setTimeout(resolve,5));
+  assert.equal(rendered.length,2);
+  visible=[];
   const next=event();
   root.capture(next);root.bubble(next);
   await new Promise(resolve=>setTimeout(resolve,5));
-  assert.deepEqual(rendered,[['Open item','Crafting…']]);
+  assert.equal(rendered.length,3);
+  assert.ok(next.defaultPrevented);
+  const backup=[];
+  root.ownerDocument={
+    querySelectorAll:()=>[],addEventListener(){},documentElement:{clientWidth:800,clientHeight:600},
+    body:{append:menu=>backup.push(menu)},
+    createElement:()=>({style:{},children:[],setAttribute(){},append(b){this.children.push(b);},focus(){},
+      get firstElementChild(){return this.children[0];}})
+  };
+  root.capture(event());
+  await new Promise(resolve=>setTimeout(resolve,5));
+  assert.deepEqual(backup[0].children.map(b=>b.textContent),['Open item','Crafting…']);
   delete globalThis.libWrapper;
 });
 

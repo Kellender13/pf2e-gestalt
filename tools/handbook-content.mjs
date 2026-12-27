@@ -135,7 +135,7 @@ export function chapters(manifest,notes,buildings,materials){
     tip('Each unit can pay once. Extra value from a required unit returns as a partial material. Change from optional item-backed credit returns as generic stock.'));
   chapter('salvage','Crafting','Salvage and recovery','salvage',
     h('Prepare the item'),
-    'Enable Salvage. Characters must be at least Trained in Crafting. Right-click gear and choose Crafting… → Salvage, or use Crafting → Salvage. Shift-right-click skips module actions. Unequip the item, empty containers and remove attachments and prototypes.',
+    'Enable Salvage. Characters must be at least Trained in Crafting. Right-click gear and choose Crafting… → Salvage, or use Crafting → Salvage. If no native menu opens, use Open item or Crafting… in the backup menu. Shift-right-click skips module actions. Unequip the item, empty containers and remove attachments and prototypes.',
     'Choose a quantity. The active workshop’s Reclamation Station is selected when available. It grants +1, or +2 beside an Organized Tool Rack. Review the Crafting DC and returns, then confirm permanent destruction.',
     table(['Result','Recovery','40 GP eligible'],[['Critical success','100%','40 GP'],['Success','75%','30 GP'],['Failure','50%','20 GP'],['Critical failure','0%','0 GP']],[.39,.31,.30]),
     'The basis is capped at recorded crafting cost when available. All resolved results destroy the selected quantity. Canceling the roll consumes nothing.',

@@ -465,7 +465,7 @@ async function browse(actor){
   return viewRecipe(item,qty);
 }
 const menus=new WeakSet(),pendingMenus=new WeakMap(),fallbackMenus=new WeakSet();
-const rowSelector='ul[data-item-list] li[data-item-id]';
+const rowSelector='ul[data-item-list] li[data-item-id], [data-inventory] [data-item-id], .tab[data-tab="inventory"] [data-item-id]';
 const injected=new WeakSet();
 function extendInventoryMenu(wrapped,target,...options){
   if(!fallbackMenus.has(this)&&Array.isArray(this.menuItems)){
@@ -485,11 +485,33 @@ function extendInventoryMenu(wrapped,target,...options){
   }
   return wrapped(target,...options);
 }
+// Last resort for sheets where Foundry cannot render its context menu.
+function showInventoryActions(doc,event,options){
+  const menu=doc.createElement('div');
+  menu.setAttribute('role','menu');
+  menu.setAttribute('aria-label','Inventory actions');
+  menu.style.cssText='position:fixed;z-index:2147483647;background:#222;color:white;padding:5px;border:1px solid #888;border-radius:5px;min-width:160px';
+  const controller=new globalThis.AbortController(),listeners={capture:true,signal:controller.signal};
+  const close=()=>{controller.abort();menu.remove();};
+  doc.addEventListener('pointerdown',e=>{if(!menu.contains(e.target))close();},listeners);
+  doc.addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='Tab')close();},listeners);
+  for(const option of options){
+    const b=doc.createElement('button');
+    b.type='button';b.textContent=option.label;b.setAttribute('role','menuitem');
+    b.style.cssText='display:block;width:100%;color:white;background:#333;padding:6px';
+    b.onclick=()=>{close();option.onClick();};
+    menu.append(b);
+  }
+  doc.body.append(menu);
+  menu.style.left=Math.max(0,Math.min(event.clientX,doc.documentElement.clientWidth-menu.offsetWidth))+'px';
+  menu.style.top=Math.max(0,Math.min(event.clientY,doc.documentElement.clientHeight-menu.offsetHeight))+'px';
+  menu.firstElementChild.focus();
+}
 function inventoryMenu(root,actor,learnFormula){
   const Menu=foundry.applications.ux?.ContextMenu;
-  if(!Menu||menus.has(root))return;
+  if(menus.has(root))return;
   menus.add(root);
-  let fallback;
+  let fallback,latest;
   // Observe the click without interrupting native or third-party listeners.
   root.addEventListener('contextmenu',e=>{
     if(e.shiftKey||!actor.isOwner||!trainedCrafter(actor)||e.target.closest('input,textarea,button,[data-subitem-id]'))return;
@@ -518,29 +540,39 @@ function inventoryMenu(root,actor,learnFormula){
       if(choice.action==='salvage')return chooseSalvage(actor,item.id);
       if(choice.action==='study')return learnFormula(actor,item.id);
     }));
-    const request={entries,handled:false,claimed:e.defaultPrevented};
+    const request={entries,handled:false};
+    latest=request;
     pendingMenus.set(row,request);
-    // Wait until existing handlers have had the opportunity to claim the click.
-    const endpoint=root.ownerDocument?.defaultView??root;
-    const finish=event=>{
-      if(event!==e)return;
-      request.bubbled=true;
-      request.claimed||=e.defaultPrevented;
-      if(!request.claimed)e.preventDefault();
-    };
-    endpoint.addEventListener('contextmenu',finish,{once:true});
-    setTimeout(()=>{
-      endpoint.removeEventListener?.('contextmenu',finish);
+    // Foundry may suppress the browser menu globally. Only a menu render
+    // or a visible menu is evidence that the click was actually handled.
+    const visibleMenu=()=>Array.from(root.ownerDocument?.querySelectorAll(
+      '#context-menu, nav.context-menu, [role="menu"]'
+    )??[]).find(menu=>menu.getClientRects().length&&menu.childElementCount);
+    const previous=visibleMenu();
+    setTimeout(async()=>{
       if(pendingMenus.get(row)!==request)return;
       pendingMenus.delete(row);
-      if(request.handled||request.claimed||!request.bubbled||!row.isConnected||actor.items.get(item.id)!==item)return;
+      if(latest!==request||request.handled||!row.isConnected||actor.items.get(item.id)!==item)return;
+      const current=visibleMenu();
+      if(current&&(current!==previous||row.contains?.(current)))return;
       const options=[entry('Open item','fa-eye',()=>item.sheet.render(true)),...entries];
-      fallback??=new Menu(root,rowSelector,[...options],{eventName:'hbrInventoryFallback',fixed:true});
-      fallbackMenus.add(fallback);
-      fallback.menuItems.splice(0,fallback.menuItems.length,...options);
-      fallback.render(row).catch(report);
+      try{
+        if(!Menu)return showInventoryActions(root.ownerDocument,e,options);
+        fallback??=new Menu(root,rowSelector,[...options],{eventName:'hbrInventoryFallback',fixed:true,relative:'target'});
+        fallbackMenus.add(fallback);
+        fallback.menuItems.splice(0,fallback.menuItems.length,...options);
+        await fallback.render(row);
+        if(!root.ownerDocument?.body||fallback.element?.isConnected||visibleMenu())return;
+      }catch(error){
+        console.warn(MODULE_ID+' | Using backup inventory menu.',error);
+      }
+      if(latest===request&&row.isConnected)showInventoryActions(root.ownerDocument,e,options);
     },0);
   },true);
+  // Suppress only the browser default, without stopping other sheet listeners.
+  root.addEventListener('contextmenu',e=>{
+    if(!e.shiftKey&&pendingMenus.has(e.target.closest(rowSelector)))e.preventDefault();
+  });
 }
 
 export function registerSalvageHooks({learnFormula,reviewStudy}){

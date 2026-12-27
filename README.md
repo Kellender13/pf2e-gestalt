@@ -1,5 +1,9 @@
 # PF2E Homebrew Rules
 
+## 1.12.3 — Restore inventory right-click actions
+
+Restores right-click actions when the browser menu is blocked or the event never reaches the window. Right-click eligible equipment and select Crafting… to open the crafting popup. Shift-right-click skips module actions.
+
 ## 1.12.2 — Inventory context menu
 
 Right-click eligible inventory gear and choose Crafting… to open Material recipe, Salvage and Reverse engineer. Other Foundry menu actions remain available. Settings and Crafting proficiency determine which actions appear. Shift-right-click skips module actions. The Crafting tab remains available.
@@ -138,7 +142,7 @@ Formerly PF2e Gestalt. The internal module ID (`pf2e-gestalt`), installation man
 
 Dual Class, Ancestry Paragon, Skill Paragon, and item-based relic management for Pathfinder Second Edition in Foundry VTT.
 
-Version **1.12.2**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
+Version **1.12.3**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
 
 ## Requirements
 

@@ -410,45 +410,61 @@ async function browse(actor){
   return viewRecipe(item,qty);
 }
 const menus=new WeakSet();
-export function registerSalvageHooks(){
+export function registerSalvageHooks({learnFormula,reviewStudy}){
+  async function study(actor){
+    const choices=actor.items.filter(i=>eligible(i)&&(game.user.isGM||i.isIdentified!==false)).map(i=>[i.id,i.name+' × '+i.quantity+' · '+i.id.slice(-4)]);
+    if(!choices.length)throw Error('No eligible inventory items.');
+    const b=await ask('Reverse engineer',select('item','Inventory item',choices),[['study','Review outcomes'],['cancel','Cancel']]);
+    if(b?.action==='study')return learnFormula(actor,b.item);
+  }
   Hooks.on('renderChatMessageHTML',(message,root)=>{
-    if(!message.getFlag?.(MODULE_ID,'salvageRequest')||root.querySelector('.hbr-approval'))return;
+    const review=message.getFlag?.(MODULE_ID,'reverseRequest')?reviewStudy:message.getFlag?.(MODULE_ID,'salvageRequest')?reviewRequest:null;
+    if(!review||root.querySelector('.hbr-approval'))return;
     const box=document.createElement('div');box.className='hbr-approval';
     (root.querySelector('.message-content')??root).append(box);
     box.textContent=message.getFlag(MODULE_ID,'reviewed')||'Awaiting GM approval';
     if(game.user.isGM&&game.users.activeGM?.id===game.user.id&&!message.getFlag(MODULE_ID,'reviewed')){
-      button(box,'Approve and roll',()=>reviewRequest(message,true));
-      button(box,'Decline',()=>reviewRequest(message,false));
+      button(box,'Approve and roll',()=>review(message,true));
+      button(box,'Decline',()=>review(message,false));
     }
   });
   for(const hook of ['renderActorSheet','renderActorSheetPF2e','renderCharacterSheetPF2e'])Hooks.on(hook,(sheet,element)=>{
     const actor=sheet.actor??sheet.document,root=element instanceof HTMLElement?element:element?.[0];
     if(!root||actor?.type!=='character'||!actor.isOwner)return;
-    const can=enabled('salvageEnabled')&&trainedCrafter(actor);
+    const trained=trainedCrafter(actor);
+    const can=enabled('salvageEnabled')&&trained;
+    const reverse=enabled('craftReverseEngineering')&&trained;
+    const recipes=enabled('salvageEnabled')||enabled('requireMaterials')||enabled('krisTradeGoods');
     if(!can)root.querySelector('.gestalt-salvage')?.remove();
-    if(!enabled('salvageEnabled')&&!enabled('requireMaterials')&&!enabled('krisTradeGoods'))return;
-    const pane=root.querySelector('.crafting-pane,.tab[data-tab="crafting"],section[data-tab="crafting"]');
+    if(!reverse)root.querySelector('.gestalt-reverse')?.remove();
+    const pane=root.querySelector('.crafting-pane,.tab[data-tab="crafting"],section[data-tab="crafting"],[role="tabpanel"][data-tab="crafting"]');
     const old=pane?.querySelector('.hbr-salvage');
-    if(old&&old.dataset.trained!==String(can))old.remove();
-    if(pane&&!pane.querySelector('.hbr-salvage')){
-      const panel=document.createElement('div');panel.className='hbr-credit-panel hbr-salvage';panel.dataset.trained=String(can);
+    const mode=[can,reverse,recipes].join('-');
+    if(old&&old.dataset.mode!==mode)old.remove();
+    if(pane&&(reverse||recipes)&&!pane.querySelector('.hbr-salvage')){
+      const panel=document.createElement('div');panel.className='hbr-credit-panel hbr-salvage';panel.dataset.mode=mode;
       if(can)button(panel,'Salvage',()=>chooseSalvage(actor));
-      button(panel,'Material recipes',()=>browse(actor));pane.prepend(panel);
+      if(reverse)button(panel,'Reverse engineer',()=>study(actor));
+      if(recipes)button(panel,'Material recipes',()=>browse(actor));
+      pane.prepend(panel);
     }
-    if(!can)return;
-    if(game.user.isGM&&!root.querySelector('.gestalt-salvage')){
+    if(!can&&!reverse)return;
+    if(game.user.isGM){
       const controls=variantControls(root);
-      if(controls)button(controls,'Salvage',()=>openSalvage(actor)).className='gestalt-salvage';
+      if(controls&&can&&!root.querySelector('.gestalt-salvage'))button(controls,'Salvage',()=>openSalvage(actor)).className='gestalt-salvage';
+      if(controls&&reverse&&!root.querySelector('.gestalt-reverse'))button(controls,'Reverse engineer',()=>study(actor)).className='gestalt-reverse';
     }
     if(menus.has(root))return;
     menus.add(root);
     root.addEventListener('contextmenu',e=>{
-      if(!trainedCrafter(actor)||!enabled('salvageEnabled')||e.shiftKey||e.target.closest('input,textarea,button,[data-subitem-id]'))return;
+      const dismantle=enabled('salvageEnabled'),analyze=enabled('craftReverseEngineering');
+      if(!actor.isOwner||!trainedCrafter(actor)||(!dismantle&&!analyze)||e.shiftKey||e.target.closest('input,textarea,button,[data-subitem-id]'))return;
       const row=e.target.closest('ul[data-item-list] li[data-item-id]');
       const item=row&&actor.items.get(row.dataset.itemId);
       if(!item||!eligible(item)||(!game.user.isGM&&item.isIdentified===false))return;
       e.preventDefault();e.stopPropagation();
-      ask(item.name,'<p>Inventory actions</p>',[['close','Close'],['view','Open item'],['recipe','Material recipe'],['salvage','Salvage']]).then(a=>{
+      ask(item.name,'<p>Inventory actions</p>',[['close','Close'],['view','Open item'],...(dismantle?[['recipe','Material recipe'],['salvage','Salvage']]:[]),...(analyze?[['study','Reverse engineer']]:[])]).then(a=>{
+        if(a?.action==='study')return learnFormula(actor,item.id);
         if(a?.action==='salvage')return chooseSalvage(actor,item.id);
         if(a?.action==='recipe')return viewRecipe(item);
         if(a?.action==='view')return item.sheet.render(true);

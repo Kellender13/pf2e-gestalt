@@ -6,7 +6,7 @@ import {openLauncher,registerLauncher} from './launcher.mjs';
 import {openWorkshops,registerWorkshopHooks} from './workshops.mjs';
 import { registerCreditHooks } from './credit.mjs';
 import { registerSalvageHooks } from './salvage.mjs';
-import { registerAdvancedCraftingHooks, openAdvancedCrafting, importHomebrewCatalog } from './advanced-crafting.mjs';
+import { learnFormula, reviewStudy, registerAdvancedCraftingHooks, openAdvancedCrafting, importHomebrewCatalog } from './advanced-crafting.mjs';
 import { registerCraftingHooks } from './crafting.mjs';
 import { registerCompanionTraits, registerCompanionModifiers, registerCompanionHooks, migrateCompanionTraits } from './companions.mjs';
 import { registerActorOptions } from './actor-options.mjs';
@@ -35,7 +35,7 @@ Hooks.once("setup", () => {
   }
   registerDowntime();
   registerCreditHooks();
-  registerSalvageHooks();
+  registerSalvageHooks({learnFormula,reviewStudy});
   if (!game.modules.get("lib-wrapper")?.active) { fail("Install and enable libWrapper."); return; }
   if (game.modules.get("pf2e-dual-class-items")?.active) {
     fail("Disable Dual Class Items (PF2e) before enabling this fork. Both patch the same methods."); return;

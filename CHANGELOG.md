@@ -1,5 +1,11 @@
 # Changes
 
+## 1.11.0 — Standalone Reverse Engineering
+
+Choose Crafting → Reverse engineer on your character or right-click an identified inventory item. Only trained character owners and GMs can use this action. Advanced Crafting, Research, Salvage and Crafting Credit can all stay off.
+
+Enable Reverse Engineering in its own settings group. Players roll directly without GM approval. Only custom items without a linked source prompt for GM assistance if the owner cannot create a world Item template. Existing outcome rules and native Crafting tab formulas are unchanged.
+
 ## 1.10.1 — Verified crafting payments
 
 Crafting payments check the actual coin balance before granting an item. Ordinary Craft card payments, advanced projects, mixed credit purchases and material loss payments use verified deductions. When necessary, the module breaks larger coins and returns change.

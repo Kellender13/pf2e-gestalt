@@ -167,16 +167,17 @@ export function chapters(manifest,notes,buildings,materials){
     'Engineering Speed saves 25% of the time, increasing to 50% at level 7. Rapid Development adds 1 RP on a successful research check from level 3. Prototype capacity rises from one to two to three at levels 1, 7 and 15.',
     'At level 19, Genius Inventor can upgrade one successful research or refinement roll per world day. Install an eligible fabricated prototype on a GM-approved host. Uninstall it before dismantling either item.',
     tip('Use Reverse engineer to study one item and add a learned formula to the character’s Crafting tab.'));
-  chapter('reverse-engineering','Invention','Reverse engineering','tools',
-    'Enable Crafting Project Ledger, Research & Invention and Reverse Engineering. The GM opens Advanced Crafting on the character sheet and selects Reverse engineer. Select one inventory item, check the source and recovery preview, then confirm the research time and roll.',
+  chapter('reverse-engineering','Crafting','Reverse engineering','tools',
+    'Enable Reverse Engineering in its own settings group. On an owned character trained in Crafting, choose Crafting → Reverse engineer or right-click an identified inventory item. Review the source, DC and outcomes before confirming. This works independently of Salvage, Research and Advanced Crafting.',
     table(['Crafting result','Item','Formula','Recovery'],[
       ['Critical Success','Kept','Learned','None'],
       ['Success','Destroyed','Learned','100% recipe materials'],
       ['Failure','Destroyed','Learned','None'],
       ['Critical Failure','Destroyed','None','50% generic material']
     ],[.29,.20,.17,.34]),
+    'Roll directly as the player. Only a custom item without a linked source needs GM assistance when the player cannot create the required world Item template.',
     'A check studies one unit. Unequip it, empty containers and detach modifications or prototypes first. Normal item level and proficiency requirements apply. Cancelling the roll leaves the item untouched.',
-    'Learned formulas appear in the Crafting tab and project ledger. A linked compendium or world Item supplies the formula. When no link exists, learning creates a world Item template readable by current character owners. Retain it so the formula still opens.',
+    'Learned formulas appear on the Crafting tab. Enabled advanced projects also recognize them. A linked compendium or world Item supplies the formula. When no link exists, learning creates a world Item template readable by current character owners. Retain it so the formula still opens.',
     'The return uses one unit’s value, capped at its recorded crafting cost when available. Success follows the recipe split. Critical failure gives only Generic Crafting Material, rounded down to copper. Neither outcome awards coins or a second credit balance.',
     tip('A 20 gp item with no paid-cost record returns 20 gp in matching materials on success or 10 gp in generic stock on critical failure.'));
   chapter('quality','Invention','Craftsmanship properties','tools',

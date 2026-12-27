@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {catalog,GENERIC,portions,requirement,grantStock,sources} from '../scripts/materials.mjs';
 import {reviewLoss,balanceOf,payCard,purchasePlan,awardCredit,registerCreditHooks} from '../scripts/credit.mjs';
-import {recipeFor,salvage,salvagePreview,reviewRequest} from '../scripts/salvage.mjs';
-import {learnFormula,cancelProject,completeProject} from '../scripts/advanced-crafting.mjs';
+import {registerSalvageHooks,recipeFor,salvage,salvagePreview,reviewRequest} from '../scripts/salvage.mjs';
+import {reviewStudy,learnFormula,cancelProject,completeProject} from '../scripts/advanced-crafting.mjs';
 const mod='pf2e-gestalt';
 const data={type:'armor',name:'Full Plate',system:{quantity:1,slug:'full-plate',price:{value:{gp:20}}}};
 function world(){
@@ -265,7 +265,7 @@ function study(outcome,qty=1){
   actor.system={crafting:{formulas:[{uuid:'Item.old',batchSize:3}]}};
   actor.update=async changes=>{
     if(changes['system.crafting.formulas'])actor.system.crafting.formulas=changes['system.crafting.formulas'];
-    if(changes['flags.'+mod+'.craftProjects.designs'])flags.craftProjects.designs=changes['flags.'+mod+'.craftProjects.designs'];
+    if(changes['flags.'+mod+'.craftProjects'])flags.craftProjects=changes['flags.'+mod+'.craftProjects'];
     return actor;
   };
   actor.skills.crafting.roll=()=>outcome===null?null:{degreeOfSuccess:outcome};
@@ -345,4 +345,89 @@ test('cancelled physical coin updates stop crafting without awarding a refund fo
   await assert.rejects(payCard(actor,armor,1,true,1000,0,null,null,true),/cancelled/);
   assert.equal(actor.items.size,1);
   assert.equal(actor.cash,3000);
+});
+
+function standalone(){
+  const w=study(2);
+  game.user=w.player;
+  Object.assign(w.settings,{advancedCrafting:false,craftResearch:false,salvageEnabled:false,craftSalvage:false,requireMaterials:false});
+  delete w.flags.craftProjects;
+  const resolve=globalThis.fromUuid;
+  globalThis.fromUuid=id=>id===w.actor.uuid?w.actor:resolve(id);
+  return w;
+}
+test('standalone player study learns a native formula without any project, salvage or credit settings',async()=>{
+  const {actor,run,flags,uuid,item}=standalone();
+  game.users=[game.user];
+  ChatMessage.create=async data=>{assert.equal(data.flags?.[mod]?.reverseRequest,undefined);};
+  assert.equal(await run(),2);
+  assert.equal(actor.items.has(item.id),false);
+  assert.equal(actor.system.crafting.formulas.at(-1).uuid,uuid);
+  assert.equal(flags.craftProjects,undefined);
+  assert.equal(balanceOf(actor),2000);
+});
+test('standalone reverse engineering enforces setting, identification, ownership and training',async()=>{
+  const {actor,item,settings,run}=standalone();
+  settings.craftReverseEngineering=false;
+  await assert.rejects(run(),/Enable Reverse/);
+  settings.craftReverseEngineering=true;
+  actor.isOwner=false;
+  await assert.rejects(run(),/own/);
+  actor.isOwner=true;
+  item.isIdentified=false;
+  await assert.rejects(run(),/identified/);
+  item.isIdentified=true;
+  actor.skills.crafting.rank=0;
+  await assert.rejects(run(),/Trained/);
+  assert.ok(actor.items.has(item.id));
+});
+async function studyRequest(){
+  const w=standalone();
+  delete w.item.sourceId;
+  let flags;
+  ChatMessage.create=async data=>{if(data.flags)flags=data.flags[mod];};
+  await w.run();
+  assert.ok(w.actor.items.has(w.item.id));
+  assert.ok(flags.reverseRequest);
+  game.user=w.gm;
+  globalThis.Item={create:async data=>({...data,uuid:'Item.custom'})};
+  const msg={author:w.player,getFlag:(_,k)=>flags[k],setFlag:(_,k,v)=>flags[k]=v};
+  return {...w,msg};
+}
+test('GM approves one request only and rechecks stale inventory and ownership',async()=>{
+  const {actor,item,msg}=await studyRequest();
+  actor.testUserPermission=()=>false;
+  await assert.rejects(reviewStudy(msg,true),/permission/);
+  actor.testUserPermission=()=>true;
+  item.quantity=2;
+  await assert.rejects(reviewStudy(msg,true),/changed/);
+  item.quantity=1;
+  assert.equal(await reviewStudy(msg,true),2);
+  assert.equal(await reviewStudy(msg,true),undefined);
+  assert.equal(balanceOf(actor),2000);
+});
+test('custom template requires GM assistance when the owner lacks world Item creation',async()=>{
+  const {actor,item,msg}=await studyRequest();
+  await reviewStudy(msg,false);
+  assert.equal(msg.getFlag(mod,'reviewed'),'Declined');
+  assert.ok(actor.items.has(item.id));
+});
+test('standalone Crafting tab and right-click work with Salvage disabled',async()=>{
+  const {actor,item}=standalone();
+  const hooks={},children=[];
+  globalThis.Hooks={on:(k,f)=>{hooks[k]=f;}};
+  globalThis.HTMLElement=class{};
+  globalThis.document={createElement:()=>({dataset:{},append:b=>children.push(b)})};
+  const root=new HTMLElement();
+  const pane={querySelector:()=>null,prepend:()=>{}};
+  root.querySelector=q=>q.startsWith('.crafting-pane')?pane:null;
+  root.addEventListener=(key,fn)=>{root[key]=fn;};
+  registerSalvageHooks({learnFormula,reviewStudy});
+  hooks.renderCharacterSheetPF2e({actor},root);
+  assert.deepEqual(children.map(b=>b.textContent),['Reverse engineer']);
+  let actions=[];
+  foundry.applications.api.DialogV2.wait=async opts=>{actions=opts.buttons.map(b=>b.action);};
+  root.contextmenu({target:{closest:q=>q.startsWith('ul')?{dataset:{itemId:item.id}}:null},preventDefault(){},stopPropagation(){}});
+  assert.ok(actions.includes('study'));
+  assert.ok(!actions.includes('salvage'));
 });

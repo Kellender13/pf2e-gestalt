@@ -1,5 +1,11 @@
 # PF2E Homebrew Rules
 
+## 1.11.0 — Standalone Reverse Engineering
+
+Choose Crafting → Reverse engineer on your character or right-click an identified inventory item. Only trained character owners and GMs can use this action. Advanced Crafting, Research, Salvage and Crafting Credit can all stay off.
+
+Enable Reverse Engineering in its own settings group. Players roll directly without GM approval. Only custom items without a linked source prompt for GM assistance if the owner cannot create a world Item template. Existing outcome rules and native Crafting tab formulas are unchanged.
+
 ## 1.10.1 — Verified crafting payments
 
 Crafting payments check the actual coin balance before granting an item. Ordinary Craft card payments, advanced projects, mixed credit purchases and material loss payments use verified deductions. When necessary, the module breaks larger coins and returns change.
@@ -112,7 +118,7 @@ Formerly PF2e Gestalt. The internal module ID (`pf2e-gestalt`), installation man
 
 Dual Class, Ancestry Paragon, Skill Paragon, and item-based relic management for Pathfinder Second Edition in Foundry VTT.
 
-Version **1.10.1**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
+Version **1.11.0**. Targets **Foundry VTT 14 / PF2e 8.7.0–8.7.2**; live testing of 8.7.2 remains pending. The module owner reports successful live use. Local automated tests use mocked Foundry documents; not every class pairing or third-party module has been tested.
 
 ## Requirements
 
@@ -179,7 +185,7 @@ Optional GM world setting, off by default and independent of other variants. On 
 
 ### Advanced Crafting (optional)
 
-Settings are grouped into Character Progression, Companions & Equipment, Relics, Expanded Downtime, Crafting Credit, Salvage, Advanced Crafting & Invention, and Integrations. All advanced crafting options appear together in the native Configure Settings form. The project ledger is required for advanced project features; standalone native critical crafting and catalog import remain separate. Individual switches control proficiency pricing, critical discount, extra work, accelerated crafting, formula benefit, familiarity, failure material loss, quality, research, field testing, refinement, reverse engineering, Inventor speed/RP/slots/genius, harvesting, workshop bonuses/time/research institute, and catalog. Research, Inventor and workshop switches act as parent toggles for their subordinate options. The six optional workstation rules default off. Existing keys and saved world values are unchanged. New project hour estimates use current rules; existing projects retain their stored time estimates, while payment discounts use the current enabled rules. Disabling a feature does not delete completed items, flags or projects.
+Settings are grouped into Character Progression, Companions & Equipment, Relics, Expanded Downtime, Crafting Credit, Salvage, Reverse Engineering, Advanced Crafting & Invention, and Integrations. All advanced crafting options appear together in the native Configure Settings form. The project ledger is required for advanced project features; standalone native critical crafting and catalog import remain separate. Individual switches control proficiency pricing, critical discount, extra work, accelerated crafting, formula benefit, familiarity, failure material loss, quality, research, field testing, refinement, reverse engineering, Inventor speed/RP/slots/genius, harvesting, workshop bonuses/time/research institute, and catalog. Research, Inventor and workshop switches act as parent toggles for their subordinate options. The six optional workstation rules default off. Existing keys and saved world values are unchanged. New project hour estimates use current rules; existing projects retain their stored time estimates, while payment discounts use the current enabled rules. Disabling a feature does not delete completed items, flags or projects.
 
 
 Enable **Advanced Crafting** and the desired subordinate switches in Configure Settings → Module Settings. The character sheet's **Advanced Crafting** button opens a persistent project ledger. GMs create/advance projects; owners can view them. Existing native Craft, free/daily crafting, repair, and formulas remain available. The legacy 50%-of-retail native card option is suppressed while Advanced Crafting is enabled. Use the project ledger for discounted crafting, not the native Craft button.
@@ -190,7 +196,7 @@ Enable **Advanced Crafting** and the desired subordinate switches in Configure S
 4. Successful base costs are 75/70/65/60% retail. Optional extra work saves 5 percentage points per eight hours to a 50% **pre-critical** floor. Critical success halves that computed price, including extra-work discounts, so the actual minimum is 25% retail. All amounts round up once to copper. Materials are estimated, not debited until completion; damage charges are additional.
 5. Select optional quality properties, then complete: use crafting-only material credit if requested, debit remaining coins, and create the item. A completed project cannot be paid twice. If interrupted in the settling phase, inspect inventory and coins before manually reconciling the actor flag; never repeat payment blindly. One GM editor at a time.
 
-Research projects have 1/3/5/8/12 RP requirements and adjusted DCs, inventor bonus progress at level 3, prototype fabrication, GM-confirmed field testing, refinement, and a stored formula. Inventor benefits add time reductions (25%, then 50% at level 7), tracked prototype slots at 1/7/15, and an optional once-per-world-day success upgrade for research/refinement at level 19. Mount an individually fabricated catalog prototype to a GM-approved owned item; one per host. These are separate from official innovation modifications. Reverse engineering stores learned formulas in the ledger and PF2e’s native formula book.
+Research projects have 1/3/5/8/12 RP requirements and adjusted DCs, inventor bonus progress at level 3, prototype fabrication, GM-confirmed field testing, refinement, and a stored formula. Inventor benefits add time reductions (25%, then 50% at level 7), tracked prototype slots at 1/7/15, and an optional once-per-world-day success upgrade for research/refinement at level 19. Mount an individually fabricated catalog prototype to a GM-approved owned item; one per host. These are separate from official innovation modifications. Standalone Reverse Engineering adds learned formulas to the native formula book. Advanced projects recognize them when enabled.
 
 Quality selections are stored on the finished item; applicable source HP, hardness and bulk data are adjusted, although material-derived values may override source changes. Other quality effects and prototype activations require manual GM adjudication; they are not automatic combat actions. Workshop selection applies optional time and circumstance modifiers. Harvested materials are GM-awarded crafting-only credit. Standalone Salvage consumes the selected quantity of unequipped items on every resolved roll. Critical success recovers 100% of eligible value, success 75%, failure 50%, and critical failure 0%. Recorded crafting cost caps eligible value. GM recipe overrides take precedence. Material splits divide the recovered value after the roll. Do not use native full-value sale for discounted crafted items: commercial production/resale must be adjudicated separately. Transferred/split/modified item provenance and simultaneous clients are not transactionally protected.
 

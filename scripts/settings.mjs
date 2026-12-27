@@ -39,6 +39,9 @@ export const SETTINGS_GROUPS=[
     b('inventorySalvage','Recover Inventory Materials','Create physical Crafting Materials instead of depositing abstract salvage value.',true,'salvageEnabled'),
     b('requireMaterials','Require Crafting Materials','Pay with coins is always available. When using materials, require the full recipe share. When off, matching credit covers as much as possible and coins cover shortages.')
   ]},
+  {title:'Reverse Engineering',entries:[
+    b('craftReverseEngineering','Enable Reverse Engineering','Trained character owners can study equipment from Crafting or the inventory menu. Only critical success preserves the item.',true),
+  ]},
   {title:'Advanced Crafting & Invention',entries:[
     b('advancedCrafting','Enable Crafting Project Ledger','Required for the advanced workflow. Disabling it preserves projects and restores native Craft.'),
     b('criticalCrafting','Native Craft: Half Price on Critical Success','Standalone native Craft option; applies only when the project ledger is disabled.'),
@@ -53,7 +56,6 @@ export const SETTINGS_GROUPS=[
     b('craftResearch','Research & Invention','Enable RP, experimental designs and stored formulas.',false,'advancedCrafting'),
     b('craftFieldTesting','Prototype Field Testing','Require GM-approved field testing before an invention is finished.',true,'craftResearch'),
     b('craftRefinement','Prototype Refinement','Require a final refinement check after prototype fabrication/testing.',true,'craftResearch'),
-    b('craftReverseEngineering','Reverse Engineering','Study one inventory item. Learn a Crafting tab formula except on critical failure. Only critical success keeps the item.',true,'craftResearch'),
     b('craftInventor','Inventor Benefits','Enable the Inventor-specific rules selected below.',false,'advancedCrafting'),
     b('craftInventorSpeed','Inventor: Engineering Speed','25% time reduction, improving to 50% at level 7.',true,'craftInventor'),
     b('craftInventorResearch','Inventor: Rapid Development','One bonus RP on successful research checks from level 3.',true,'craftInventor'),

@@ -270,12 +270,13 @@ export async function salvage(actor,itemId,quantity,preview) {
     }
     verify();
     const item=actor.items.get(itemId);
+    const extras=await componentItems(quote.recovered??[],quote.q);
+    verify();
     const outcome=await roll(actor,quote.dc,'Salvage: '+quote.q+' × '+quote.name+(enabled('workshopDetails')&&quote.bonus?' · Reclamation Station'+(quote.bonus===2?' + Organized Tool Rack':'')+' · '+quote.rates.join('/')+'% recovery':''),quote.bonus);
     if(outcome===null)return;
     verify();
     const base=quote.values[outcome],left=quote.stock-quote.q;
     const output=quote.physical?await sources(portions(quote,base),true,{whole:true}):[];
-    const extras=componentItems(quote.recovered??[],quote.q);
     const value=quote.physical?output.reduce((sum,row)=>sum+recoveredUnit(row)*row.system.quantity,0):base;
     if(!Number.isSafeInteger(s.credit+value))throw Error('Invalid credit balance.');
     const ledger=quote.asCredit?clone(actor.getFlag(MODULE_ID,'craftProjects')??{credit:0,projects:[],designs:[]}):null;
